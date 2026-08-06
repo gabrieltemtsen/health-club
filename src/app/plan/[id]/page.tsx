@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import CalendarExport from "@/components/CalendarExport";
 import { buildPlan } from "@/lib/engine";
-import { getOrder, updateOrder } from "@/lib/store";
+import { formatNaira } from "@/lib/promo";
+import { getOrder, getSubscriber, updateOrder } from "@/lib/store";
+import { hasCoachAccess } from "@/lib/subscriber";
 
 export const metadata = { title: "Your plan", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -40,6 +42,15 @@ export default async function PlanPage({
 
   const plan = order.plan ?? buildPlan(order.intake, order.id);
   if (!order.plan) await updateOrder(order.id, { plan });
+
+  // Never sell coaching to someone who already pays for it. This page is the
+  // one customers return to repeatedly, so a stale upsell here would be a
+  // standing irritation rather than a one-off mistake.
+  const subscriber = await getSubscriber(order.email);
+  const subscribed = hasCoachAccess(subscriber);
+  const monthly = formatNaira(
+    Number(process.env.NEXT_PUBLIC_SUBSCRIPTION_KOBO ?? 150000)
+  );
 
   const m = plan.metrics;
   const t = plan.targets;
@@ -358,6 +369,69 @@ export default async function PlanPage({
             ))}
           </div>
         </Card>
+
+        {/* Coaching — placed straight after the FAQ, which is exactly where a
+            fixed list of answers runs out and a real question begins. */}
+        {subscribed ? (
+          <Card>
+            <H2>Your coach</H2>
+            <p className="mt-2.5 leading-relaxed text-[var(--color-muted)]">
+              Your coaching is active. It knows this plan — ask it anything, or log
+              this week&apos;s weight to keep your targets accurate.
+            </p>
+            <a
+              href="/coach"
+              className="mt-4 inline-flex rounded-xl bg-[var(--color-green)] px-6 py-3 font-semibold text-white transition-colors hover:bg-[var(--color-green-dark)]"
+            >
+              Open my coach
+            </a>
+          </Card>
+        ) : (
+          <section className="overflow-hidden rounded-2xl bg-grain shadow-sm">
+            <div className="px-5 py-7 sm:px-7 sm:py-8">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--color-green-light)]">
+                Optional · {monthly}/month
+              </p>
+              <h2 className="mt-2.5 text-xl font-bold leading-snug text-white sm:text-2xl">
+                Got a question that isn&apos;t on that list?
+              </h2>
+              <p className="mt-3 text-[15px] leading-relaxed text-[#bfded0]">
+                This page can&apos;t tell you what to order at a buka tonight, or why
+                the scale hasn&apos;t moved in two weeks. Coaching adds an AI that
+                knows this exact plan — your targets, your meals, your training — plus
+                weekly check-ins that recalculate your numbers as your body changes,
+                and fresh food every Monday.
+              </p>
+
+              <ul className="mt-5 grid gap-2 sm:grid-cols-2">
+                {[
+                  "Ask anything, any time",
+                  "Targets that keep up with you",
+                  "A new 7-day rotation weekly",
+                  "Cancel in two clicks",
+                ].map((t) => (
+                  <li
+                    key={t}
+                    className="flex items-start gap-2 text-sm text-[#d6e9df]"
+                  >
+                    <span className="mt-0.5 text-[var(--color-green-light)]">✓</span>
+                    {t}
+                  </li>
+                ))}
+              </ul>
+
+              <a
+                href={`/subscribe?order=${encodeURIComponent(plan.id)}`}
+                className="mt-6 inline-flex rounded-xl bg-white px-6 py-3.5 font-semibold text-[var(--color-green-dark)] transition-transform hover:-translate-y-0.5"
+              >
+                See how coaching works
+              </a>
+              <p className="mt-3 text-[13px] text-[#9fc7b4]">
+                Your plan is yours either way — this changes nothing about it.
+              </p>
+            </div>
+          </section>
+        )}
 
         <Card>
           <H2>Before you start</H2>
