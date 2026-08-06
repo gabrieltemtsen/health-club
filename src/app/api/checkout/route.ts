@@ -1,0 +1,112 @@
+import { NextResponse } from "next/server";
+import { fulfilOrder } from "@/lib/fulfil";
+import { initializeTransaction } from "@/lib/paystack";
+import { applyPromo, basePriceKobo } from "@/lib/promo";
+import { clientIp, rateLimit } from "@/lib/ratelimit";
+import { getOrder, trackEvent, updateOrder } from "@/lib/store";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+/**
+ * Starts checkout for an existing preview order.
+ *
+ * Two paths:
+ *   • 100% promo (or a discount that lands under Paystack's ₦100 floor) —
+ *     fulfil immediately, no payment.
+ *   • Everything else — initialise a Paystack transaction and hand back the
+ *     authorization URL.
+ *
+ * The price is recomputed server-side from the code. The client's idea of the
+ * amount is never trusted.
+ */
+export async function POST(req: Request) {
+  const limit = rateLimit(`checkout:${clientIp(req)}`, 15, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+  }
+
+  let body: { orderId?: string; promoCode?: string };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+
+  const orderId = String(body.orderId ?? "");
+  const order = await getOrder(orderId);
+  if (!order) {
+    return NextResponse.json({ error: "We couldn't find that order." }, { status: 404 });
+  }
+
+  // Already bought — don't charge twice, just send them to the plan.
+  if (order.status === "paid" || order.status === "delivered") {
+    return NextResponse.json({ free: true, orderId: order.id, alreadyPaid: true });
+  }
+
+  const promo = applyPromo(body.promoCode);
+  const amountKobo = promo.valid ? promo.amountKobo : basePriceKobo();
+
+  // ── Free path ────────────────────────────────────────────────────────────
+  if (promo.valid && promo.free) {
+    await updateOrder(order.id, {
+      status: "pending",
+      promoCode: promo.code,
+      amountKobo: 0,
+      channel: "promo",
+    });
+    await trackEvent("checkout_free_promo");
+
+    const result = await fulfilOrder(order.id, { channel: "promo", amountKobo: 0 });
+    return NextResponse.json({
+      free: true,
+      orderId: order.id,
+      emailSent: result.ok,
+      message: result.ok
+        ? "Your plan is on its way to your inbox."
+        : "Your plan is ready — the email didn't go through, but you can open it right here.",
+    });
+  }
+
+  // ── Paid path ────────────────────────────────────────────────────────────
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
+
+  try {
+    const init = await initializeTransaction({
+      email: order.email,
+      amountKobo,
+      reference: order.reference,
+      callbackUrl: `${appUrl}/success?ref=${encodeURIComponent(order.reference)}`,
+      metadata: {
+        orderId: order.id,
+        name: order.name,
+        goal: order.intake.goal,
+        promoCode: promo.valid ? promo.code : undefined,
+        custom_fields: [
+          { display_name: "Plan", variable_name: "plan", value: `${order.intake.goal} plan` },
+        ],
+      },
+    });
+
+    await updateOrder(order.id, {
+      status: "pending",
+      amountKobo,
+      promoCode: promo.valid ? promo.code : undefined,
+      reference: init.reference,
+    });
+    await trackEvent("checkout_started");
+
+    return NextResponse.json({
+      free: false,
+      authorizationUrl: init.authorization_url,
+      reference: init.reference,
+      amountKobo,
+    });
+  } catch (err) {
+    console.error("[checkout] paystack init failed", err);
+    return NextResponse.json(
+      { error: "We couldn't start the payment. Please try again in a moment." },
+      { status: 502 }
+    );
+  }
+}
