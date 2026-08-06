@@ -267,6 +267,30 @@ deficit by March. Each check-in recalculates against today's bodyweight; changes
 under 50 kcal are treated as noise from a single weigh-in rather than a real
 shift.
 
+### Calendar export
+
+`GET /api/plan/[id]/calendar` returns an RFC 5545 `.ics` file. The picker lives
+on the plan page (`src/components/CalendarExport.tsx`), and the generator in
+`src/lib/calendar.ts`.
+
+By default it emits nine recurring events: one series per training session,
+the eating-window open/close pair, the Sunday market run and cook-up (your
+shopping list rides along in the event notes), and the Saturday weigh-in.
+
+**Meals are off by default and that's deliberate.** Three to four daily
+reminders buries someone's real calendar and gets the whole thing deleted inside
+a week, so the noisy option has to be chosen and the UI says what it costs.
+
+Two implementation notes worth not undoing:
+
+- **Times are floating** — no `Z`, no `TZID`. A 7:30am breakfast should be 7:30am
+  wherever the person is, and floating times mean no VTIMEZONE block and no DST
+  guessing.
+- **Fasting windows come from `windowStartHour`/`windowEndHour` on the plan**,
+  not from parsing the `window` prose. A regex over human copy is exactly what
+  breaks silently the next time someone rewords a sentence. 5:2 has no daily
+  window, so it correctly emits none.
+
 ### The engine is a pure function
 
 `buildPlan(intake, id)` takes what the user told us and returns the whole plan.
@@ -375,12 +399,14 @@ Obvious next moves, roughly in order of expected return:
 
 ## Verification status
 
-- `npm run test:engine` — **185 assertions passing.** BMR against hand-worked
+- `npm run test:engine` — **220 assertions passing.** BMR against hand-worked
   values, deficit/surplus bounds, calorie floors, macro coherence, meal targets,
   protein delivery, diet and allergy filtering, fasting contraindications,
   workout adaptation, input validation, PDF output across four intake shapes,
   token signing and tampering, subscription access rules, crisis screening
-  (30+ phrasings), system-prompt grounding, progress maths and recalculation.
+  (30+ phrasings), system-prompt grounding, progress maths and recalculation,
+  and `.ics` structure — folding, escaping, unfold round-trip, recurrence counts
+  and floating times.
 - The whole of `src` typechecks clean under `strict`.
 - The generated PDF was rendered and inspected page by page.
 

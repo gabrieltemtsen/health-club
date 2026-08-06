@@ -146,6 +146,14 @@ export interface FastingPlan {
   recommended: boolean;
   protocol: string;
   window: string;
+  /**
+   * The eating window in 24h local hours, for calendar export.
+   * Kept as numbers rather than parsed back out of `window` prose — a regex
+   * over human copy is exactly the kind of thing that breaks silently when
+   * someone rewords a sentence.
+   */
+  windowStartHour?: number;
+  windowEndHour?: number;
   schedule: string[];
   rampUp: string[];
   rules: string[];

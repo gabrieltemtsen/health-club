@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import CalendarExport from "@/components/CalendarExport";
 import { buildPlan } from "@/lib/engine";
 import { getOrder, updateOrder } from "@/lib/store";
 
@@ -61,12 +62,20 @@ export default async function PlanPage({
               year: "numeric",
             })}
           </p>
-          <a
-            href={`/api/plan/${plan.id}/pdf`}
-            className="no-print mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-[var(--color-green-dark)] transition-opacity hover:opacity-90"
-          >
-            ↓ Download the PDF
-          </a>
+          <div className="no-print mt-6 flex flex-wrap gap-3">
+            <a
+              href={`/api/plan/${plan.id}/pdf`}
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-[var(--color-green-dark)] transition-opacity hover:opacity-90"
+            >
+              ↓ Download the PDF
+            </a>
+            <a
+              href="#calendar"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-5 py-3 font-semibold text-white transition-colors hover:bg-white/10"
+            >
+              Add to calendar
+            </a>
+          </div>
         </div>
       </header>
 
@@ -164,6 +173,14 @@ export default async function PlanPage({
               {w}
             </p>
           ))}
+        </Card>
+
+        {/* Calendar */}
+        <Card id="calendar">
+          <H2>Put it in your calendar</H2>
+          <div className="mt-3">
+            <CalendarExport planId={plan.id} hasFasting={plan.fasting.recommended} />
+          </div>
         </Card>
 
         {/* Meals */}
@@ -355,9 +372,12 @@ export default async function PlanPage({
   );
 }
 
-function Card({ children }: { children: React.ReactNode }) {
+function Card({ children, id }: { children: React.ReactNode; id?: string }) {
   return (
-    <section className="rounded-2xl border border-[var(--color-rule)] bg-white p-5 shadow-sm sm:p-7">
+    <section
+      id={id}
+      className="scroll-mt-5 rounded-2xl border border-[var(--color-rule)] bg-white p-5 shadow-sm sm:p-7"
+    >
       {children}
     </section>
   );

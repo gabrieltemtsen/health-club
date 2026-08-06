@@ -407,6 +407,12 @@ function ProgressTab({
               >
                 Download PDF
               </a>
+              <a
+                href={`/plan/${planId}#calendar`}
+                className="rounded-xl border-2 border-[var(--color-rule)] px-4 py-2.5 text-sm font-semibold hover:border-[var(--color-green)]"
+              >
+                Add to calendar
+              </a>
             </>
           )}
           <form action="/api/auth/signout" method="post">

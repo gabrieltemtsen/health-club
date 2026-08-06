@@ -262,14 +262,30 @@ function html(plan: Plan, link: string) {
           </table>
         </td></tr>
 
-        <tr><td style="padding:26px 32px 8px;" align="center">
+        <tr><td style="padding:26px 32px 4px;" align="center">
           <a href="${link}" style="display:inline-block;background:#0E7A4F;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:14px 34px;border-radius:8px;">Open my plan</a>
         </td></tr>
+        <tr><td style="padding:0 32px 8px;" align="center">
+          <a href="${link}#calendar" style="font-size:13.5px;color:#0A4F34;text-decoration:underline;">or add it to your calendar</a>
+        </td></tr>
 
-        <tr><td style="padding:20px 32px 30px;color:#23342C;font-size:14px;line-height:1.65;">
+        <tr><td style="padding:20px 32px 8px;color:#23342C;font-size:14px;line-height:1.65;">
           <p style="margin:0 0 14px;"><strong>Start here:</strong> read section 1, then cook one day of the meal plan. Don't try to change everything on Monday — pick the meal plan first, add the training in week two.</p>
           <p style="margin:0 0 14px;color:#6B7A72;font-size:13px;">Keep this email. The link above is the only copy of your plan online, and it isn't listed anywhere.</p>
           <p style="margin:0;color:#6B7A72;font-size:13px;">Reply to this email if anything doesn't make sense — it goes to a real person.</p>
+        </td></tr>
+
+        <!-- Coaching, mentioned once and quietly. They have already paid; this
+             is an offer, not a bill, and it should not read like one. -->
+        <tr><td style="padding:22px 32px 30px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FBF9F4;border-radius:10px;">
+            <tr><td style="padding:18px 20px;">
+              <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#0E7A4F;font-weight:700;">Optional</div>
+              <div style="margin-top:7px;font-size:15px;font-weight:700;color:#101C16;">Want it to answer back?</div>
+              <p style="margin:6px 0 14px;font-size:13.5px;line-height:1.65;color:#6B7A72;">A PDF can't help you at 8pm when you're staring at a menu. Coaching adds an AI that knows this plan, weekly check-ins that recalculate your targets as your body changes, and fresh food every Monday.</p>
+              <a href="${appUrl()}/subscribe?order=${encodeURIComponent(plan.id)}" style="display:inline-block;font-size:13.5px;font-weight:600;color:#0A4F34;text-decoration:underline;">See how coaching works &rarr;</a>
+            </td></tr>
+          </table>
         </td></tr>
 
         <tr><td style="background:#F4F8F6;padding:20px 32px;color:#8A968F;font-size:11px;line-height:1.6;">
@@ -302,6 +318,8 @@ function text(plan: Plan, link: string) {
     plan.fasting.recommended ? `Fasting: ${plan.fasting.protocol}` : ``,
     ``,
     `Start with section 1, then cook one day of the meal plan. Add the training in week two.`,
+    ``,
+    `Optional: coaching adds an AI that knows this plan, weekly check-ins that recalculate your targets, and fresh food every Monday. ${appUrl()}/subscribe?order=${plan.id}`,
     ``,
     `Reply to this email if anything doesn't make sense.`,
     ``,

@@ -104,6 +104,7 @@ export function generateFasting(intake: Intake): FastingPlan {
       recommended: true,
       protocol: "5:2 — two low-calorie days a week",
       window: "Normal eating 5 days; ~600 kcal on 2 non-consecutive days",
+      // 5:2 has no daily window, so nothing to put on a calendar each day.
       schedule: [
         "Monday & Thursday are your low days (pick any two that aren't back to back).",
         "On a low day: one meal of ~600 kcal, built almost entirely from protein and vegetables. Pepper soup, grilled fish and a large salad is the template.",
@@ -131,6 +132,8 @@ export function generateFasting(intake: Intake): FastingPlan {
       recommended: true,
       protocol: "16:8 — daily time-restricted eating",
       window: "Eat between 12:00pm and 8:00pm. Fast the other 16 hours.",
+      windowStartHour: 12,
+      windowEndHour: 20,
       schedule: [
         "12:00pm — First meal. Make it the biggest and highest in protein.",
         "4:00pm — Second meal or a substantial snack.",
@@ -158,6 +161,10 @@ export function generateFasting(intake: Intake): FastingPlan {
     recommended: true,
     protocol: "12:12 building to 16:8 — beginner ramp",
     window: "Start with a 12-hour eating window and narrow it by an hour a week",
+    // Starts at 12:12 (8am-8pm). The ramp narrows it later; the calendar
+    // reflects where they begin, not where they end up.
+    windowStartHour: 8,
+    windowEndHour: 20,
     schedule: [
       "Weeks 1–2 — 12:12. Eat between 8:00am and 8:00pm. For most people this only means cutting out late-night eating.",
       "Weeks 3–4 — 14:10. Eat between 10:00am and 8:00pm.",

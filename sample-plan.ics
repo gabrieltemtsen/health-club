@@ -1,0 +1,205 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Health Club//Plan Export//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Health Club — Gabriel's plan
+X-WR-TIMEZONE:Africa/Lagos
+BEGIN:VEVENT
+UID:hc-demo-0@healthclub
+DTSTAMP:20260806T105716Z
+DTSTART:20260810T180000
+DTEND:20260810T185000
+SUMMARY:Train — Upper body A
+DESCRIPTION:Upper body A\n\nWarm-up: 5 minutes easy cardio\, then 10 arm ci
+ rcles\, 10 leg swings each side\, 10 bodyweight squats\, 10 hip hinges.\n\
+ n1. Barbell or dumbbell bench press — 3 × 10–12\, rest 45–75 s\n2. 
+ Seated cable row — 3 × 10–12\, rest 45–75 s\n3. Seated shoulder pre
+ ss — 3 × 10–12\, rest 45–75 s\n4. Face pulls — 3 × 10–12\, res
+ t 45–75 s\n\nFinisher: Incline treadmill walk (12% / 5 km/h) — 12–20
+  minutes\, finish every session. The most joint-friendly fat-loss cardio t
+ here is.\n\nAdd reps before you add weight. When you hit the top of the re
+ p range on every set with clean form\, add the smallest load you can next 
+ session and drop back to the bottom of the range.
+RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=12
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT30M
+DESCRIPTION:Train — Upper body A
+END:VALARM
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:hc-demo-1@healthclub
+DTSTAMP:20260806T105716Z
+DTSTART:20260811T180000
+DTEND:20260811T185000
+SUMMARY:Train — Lower body A
+DESCRIPTION:Lower body A\n\nWarm-up: 5 minutes easy cardio\, then 10 arm ci
+ rcles\, 10 leg swings each side\, 10 bodyweight squats\, 10 hip hinges.\n\
+ n1. Leg press — 3 × 10–12\, rest 45–75 s\n2. Walking lunges — 3 
+ × 10–12\, rest 45–75 s\n3. Leg curl — 3 × 10–12\, rest 45–75 s
+ \n4. Hanging leg raise — 3 × 30–45 s\, rest 45–75 s\n\nFinisher: Ro
+ wing machine intervals — 12–20 minutes\, finish every session. Legs\, 
+ then back\, then arms. Reverse on the way in.\n\nAdd reps before you add w
+ eight. When you hit the top of the rep range on every set with clean form\
+ , add the smallest load you can next session and drop back to the bottom o
+ f the range.
+RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=12
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT30M
+DESCRIPTION:Train — Lower body A
+END:VALARM
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:hc-demo-2@healthclub
+DTSTAMP:20260806T105716Z
+DTSTART:20260806T180000
+DTEND:20260806T185000
+SUMMARY:Train — Upper body B
+DESCRIPTION:Upper body B\n\nWarm-up: 5 minutes easy cardio\, then 10 arm ci
+ rcles\, 10 leg swings each side\, 10 bodyweight squats\, 10 hip hinges.\n\
+ n1. Dumbbell or cable biceps curl — 3 × 10–12\, rest 45–75 s\n2. Ba
+ rbell or dumbbell bench press — 3 × 10–12\, rest 45–75 s\n3. Seated
+  cable row — 3 × 10–12\, rest 45–75 s\n4. Cable woodchop — 3 × 3
+ 0–45 s\, rest 45–75 s\n\nFinisher: Stationary bike intervals — 12–
+ 20 minutes\, finish every session. 40 s hard / 80 s easy.\n\nAdd reps befo
+ re you add weight. When you hit the top of the rep range on every set with
+  clean form\, add the smallest load you can next session and drop back to 
+ the bottom of the range.
+RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=12
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT30M
+DESCRIPTION:Train — Upper body B
+END:VALARM
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:hc-demo-3@healthclub
+DTSTAMP:20260806T105716Z
+DTSTART:20260807T180000
+DTEND:20260807T185000
+SUMMARY:Train — Lower body B
+DESCRIPTION:Lower body B\n\nWarm-up: 5 minutes easy cardio\, then 10 arm ci
+ rcles\, 10 leg swings each side\, 10 bodyweight squats\, 10 hip hinges.\n\
+ n1. Barbell back squat (or leg press) — 3 × 10–12\, rest 45–75 s\n2
+ . Romanian deadlift — 3 × 10–12\, rest 45–75 s\n3. Leg press — 3 
+ × 10–12\, rest 45–75 s\n4. Hanging leg raise — 3 × 30–45 s\, res
+ t 45–75 s\n\nFinisher: Stair climber — 12–20 minutes\, finish every 
+ session. Don't lean on the handles — it halves the work.\n\nAdd reps bef
+ ore you add weight. When you hit the top of the rep range on every set wit
+ h clean form\, add the smallest load you can next session and drop back to
+  the bottom of the range.
+RRULE:FREQ=WEEKLY;BYDAY=FR;COUNT=12
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT30M
+DESCRIPTION:Train — Lower body B
+END:VALARM
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:hc-demo-4@healthclub
+DTSTAMP:20260806T105716Z
+DTSTART:20260807T080000
+DTEND:20260807T081500
+SUMMARY:Eating window opens
+DESCRIPTION:12:12 building to 16:8 — beginner ramp\n\nProtein and vegetab
+ les first\, starch second. Eggs and a salad\, or beans and steamed vegetab
+ les\, before the yam.
+RRULE:FREQ=DAILY;COUNT=84
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:hc-demo-5@healthclub
+DTSTAMP:20260806T105716Z
+DTSTART:20260807T200000
+DTEND:20260807T201500
+SUMMARY:Kitchen closes
+DESCRIPTION:12:12 building to 16:8 — beginner ramp\n\nWater\, black coffe
+ e\, plain tea and unsweetened zobo are fine from here.
+RRULE:FREQ=DAILY;COUNT=84
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT30M
+DESCRIPTION:Kitchen closes
+END:VALARM
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:hc-demo-6@healthclub
+DTSTAMP:20260806T105716Z
+DTSTART:20260809T100000
+DTEND:20260809T113000
+SUMMARY:Market run — this week's food
+DESCRIPTION:Your week's list:\n\nProtein — meat\, fish & eggs\n• Assort
+ ed pepper soup\n• Baked chicken thigh (skin off)\n• Boiled eggs\n• E
+ gg omelette with peppers & onions\n• Grilled chicken breast (skinless)\n
+ • Grilled croaker fish\n• Grilled titus (mackerel)\n• Lean beef (ass
+ orted\, boiled then peppered)\n• Peppered tilapia\n• Stockfish (okporo
+ ko)\n• Tinned sardines in water\, drained\n\nProtein — beans & plant\n
+ • Akara (bean cakes\, air-fried or shallow-fried)\n• Beans (ewa) — b
+ rown/honey\n• Light coleslaw (yoghurt dressing)\n• Moi moi (steamed be
+ an pudding)\n• Soya chunks in pepper sauce\n\nStaples & grains\n• Amal
+ a (yam flour swallow)\n• Boiled or roasted sweet potato\n• Boiled plan
+ tain\n• Boiled yam\n• Brown rice\n• Couscous\n• Eba (garri swallow
+ )\n• Jollof rice (moderate oil)\n• Oats cooked in water\, with cinnamo
+ n\n• Pap / ogi (no sugar)\n• Pawpaw (papaya)\n• Unripe plantain porr
+ idge\n• Wheat swallow\n• Whole wheat bread\n\nSoups & vegetables\n• 
+ Edikang ikong / vegetable soup\n• Efo riro (spinach stew)\n• Egusi sou
+ p with ugu (measured oil)\n• Garden salad (cucumber\, tomato\, lettuce\,
+  onion) with vinegar\n• Ogbono soup\n• Steamed ugu\, cabbage & carrots
+ \n\nFruit\n• Banana\n\nAlways keep in the house\n• Fresh tomatoes\, on
+ ions\, tatashe & scotch bonnet\n• Garlic\, ginger\, curry\, thyme\, bay 
+ leaf\n• Groundnut or olive oil (measure with a tablespoon\, never pour)\
+ n• Crayfish\, locust beans (iru)\, stock cubes — low sodium if you can
+  find them\n• Lemons or limes\n• A 1-litre water bottle you actually c
+ arry around
+RRULE:FREQ=WEEKLY;BYDAY=SU;COUNT=12
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT60M
+DESCRIPTION:Market run — this week's food
+END:VALARM
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:hc-demo-7@healthclub
+DTSTAMP:20260806T105716Z
+DTSTART:20260809T160000
+DTEND:20260809T173000
+SUMMARY:Cook this week's protein
+DESCRIPTION:Boil eggs\, cook the beans\, grill or bake the chicken and fish
+ \, portion it into containers.\n\nThis is the single highest-value 90 minu
+ tes of your week. The plan fails on Wednesday evenings when nothing is rea
+ dy and buka is three minutes away.
+RRULE:FREQ=WEEKLY;BYDAY=SU;COUNT=12
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT30M
+DESCRIPTION:Cook this week's protein
+END:VALARM
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:hc-demo-8@healthclub
+DTSTAMP:20260806T105716Z
+DTSTART:20260808T070000
+DTEND:20260808T071000
+SUMMARY:Weigh in + measure waist
+DESCRIPTION:Same day\, same time\, first thing\, after the toilet and befor
+ e food or water.\n\nJudge the four-week trend\, never a single reading —
+  body water swings 1–2 kg from salt\, sleep and stress\, which is more t
+ han a good week of fat loss.
+RRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=12
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT0M
+DESCRIPTION:Weigh in + measure waist
+END:VALARM
+TRANSP:TRANSPARENT
+END:VEVENT
+END:VCALENDAR

@@ -578,5 +578,147 @@ console.log("\nWeekly lessons");
   check("advances week to week", lessonFor(0).title !== lessonFor(1).title);
 }
 
+console.log("\nCalendar export");
+{
+  const { buildIcs, DEFAULT_CALENDAR_OPTIONS, parseCalendarOptions } = await import(
+    "../src/lib/calendar"
+  );
+
+  const plan = buildPlan(base, "cal-test");
+  const ics = buildIcs(plan, DEFAULT_CALENDAR_OPTIONS);
+
+  check("starts and ends as a VCALENDAR", ics.startsWith("BEGIN:VCALENDAR") && ics.trimEnd().endsWith("END:VCALENDAR"));
+  check("uses CRLF line endings", ics.includes("\r\n") && !/[^\r]\n/.test(ics));
+  check("declares VERSION and PRODID", ics.includes("VERSION:2.0") && ics.includes("PRODID:"));
+
+  const begins = (ics.match(/BEGIN:VEVENT/g) ?? []).length;
+  const ends = (ics.match(/END:VEVENT/g) ?? []).length;
+  check("every VEVENT is closed", begins === ends && begins > 0, `${begins} begin / ${ends} end`);
+
+  const alarmB = (ics.match(/BEGIN:VALARM/g) ?? []).length;
+  const alarmE = (ics.match(/END:VALARM/g) ?? []).length;
+  check("every VALARM is closed", alarmB === alarmE);
+
+  // Every event needs these or clients silently drop it.
+  const events = ics.split("BEGIN:VEVENT").slice(1);
+  check(
+    "every event has UID, DTSTAMP, DTSTART and SUMMARY",
+    events.every(
+      (e) =>
+        /\r\nUID:/.test("\r\n" + e) &&
+        e.includes("DTSTAMP:") &&
+        e.includes("DTSTART:") &&
+        e.includes("SUMMARY:")
+    )
+  );
+  const uids = [...ics.matchAll(/UID:(.+)\r\n/g)].map((m) => m[1]);
+  check("UIDs are unique", new Set(uids).size === uids.length, `${uids.length} events`);
+
+  // Floating times: no Z, no TZID, so 7:30am stays 7:30am wherever they are.
+  const dtstarts = [...ics.matchAll(/DTSTART:(.+)\r\n/g)].map((m) => m[1]);
+  check(
+    "DTSTART values are floating local times",
+    dtstarts.length > 0 && dtstarts.every((d) => /^\d{8}T\d{6}$/.test(d)),
+    dtstarts[0]
+  );
+
+  check("no line exceeds 75 octets", ics.split("\r\n").every((l) => Buffer.byteLength(l, "utf8") <= 75));
+
+  // Unfolding must reproduce well-formed logical lines. (Checking that no line
+  // starts with two spaces is NOT the invariant: unfolding strips CRLF plus
+  // exactly one space, so a fold landing before a real space legitimately
+  // produces two.)
+  const unfold = (raw: string) =>
+    raw.replace(/\r\n[ \t]/g, "").split("\r\n").filter(Boolean);
+  const logical = unfold(ics);
+  check(
+    "unfolds into well-formed property lines",
+    logical.every((l) => /^[A-Za-z][A-Za-z0-9-]*(;[^:]*)?:/.test(l)),
+    logical.find((l) => !/^[A-Za-z][A-Za-z0-9-]*(;[^:]*)?:/.test(l))?.slice(0, 60)
+  );
+  check(
+    "unfolded content preserves full text",
+    logical.some((l) => l.startsWith("DESCRIPTION:") && l.length > 75)
+  );
+
+  // Commas and semicolons in food names have to be escaped in TEXT values.
+  const withMeals = buildIcs(plan, { ...DEFAULT_CALENDAR_OPTIONS, meals: true });
+  const textLines = withMeals
+    .split("\r\n")
+    .filter((l) => l.startsWith("SUMMARY:") || l.startsWith("DESCRIPTION:"));
+  check(
+    "commas and semicolons are escaped in TEXT",
+    textLines.every((l) => {
+      const value = l.slice(l.indexOf(":") + 1);
+      // Any comma or semicolon must be preceded by a backslash.
+      return ![...value].some(
+        (ch, i) => (ch === "," || ch === ";") && value[i - 1] !== "\\"
+      );
+    })
+  );
+
+  check("meals off by default", !ics.includes("Breakfast —"));
+  check("meals appear when asked for", withMeals.includes("Breakfast"));
+
+  check("includes training by default", ics.includes("Train —"));
+  check("includes the Sunday shop", ics.includes("Market run"));
+  check("includes the weigh-in", ics.includes("Weigh in"));
+  check("shopping list travels with the event", /Protein|Staples/.test(ics));
+
+  // Fasting window only when the plan actually prescribes one.
+  check("includes the eating window for a faster", ics.includes("Kitchen closes"));
+  const noFast = buildIcs(buildPlan({ ...base, wantsFasting: false }, "t"), DEFAULT_CALENDAR_OPTIONS);
+  check("omits the window when fasting isn't prescribed", !noFast.includes("Kitchen closes"));
+  const pregnant = buildPlan({ ...base, sex: "female", healthFlags: ["pregnant"] }, "t");
+  check(
+    "omits the window for a contraindicated plan",
+    !buildIcs(pregnant, DEFAULT_CALENDAR_OPTIONS).includes("Kitchen closes")
+  );
+
+  // 5:2 has no daily window, so it must not emit one.
+  const fiveTwo = buildPlan({ ...base, pace: "fast", experience: "advanced" }, "t");
+  if (fiveTwo.fasting.protocol.startsWith("5:2")) {
+    check(
+      "5:2 emits no daily eating window",
+      !buildIcs(fiveTwo, DEFAULT_CALENDAR_OPTIONS).includes("Eating window opens")
+    );
+  }
+
+  // Recurrence counts follow the requested number of weeks.
+  const fourWeeks = buildIcs(plan, { ...DEFAULT_CALENDAR_OPTIONS, weeks: 4 });
+  check("weekly events use COUNT=weeks", fourWeeks.includes("COUNT=4"));
+
+  // Training frequency must be reflected, not silently dropped.
+  for (const days of [2, 3, 4, 5, 6]) {
+    const p = buildPlan({ ...base, daysPerWeek: days }, "t");
+    const out = buildIcs(p, DEFAULT_CALENDAR_OPTIONS);
+    const sessions = (out.match(/SUMMARY:Train /g) ?? []).length;
+    check(`${days} training days produce ${days} series`, sessions === days, String(sessions));
+  }
+
+  check(
+    "selecting nothing yields a valid but empty calendar",
+    (() => {
+      const empty = buildIcs(plan, {
+        ...DEFAULT_CALENDAR_OPTIONS,
+        workouts: false, meals: false, prep: false, weighIn: false, fasting: false,
+      });
+      return empty.includes("BEGIN:VCALENDAR") && !empty.includes("BEGIN:VEVENT");
+    })()
+  );
+
+  // Option parsing is a trust boundary — it comes off a querystring.
+  const parsed = parseCalendarOptions(new URLSearchParams("meals=1&workouts=0&hour=6.5&weeks=8"));
+  check("parses options from the querystring", parsed.meals === true && parsed.workouts === false);
+  check("parses a fractional hour", parsed.workoutHour === 6.5);
+  check("parses weeks", parsed.weeks === 8);
+
+  const bad = parseCalendarOptions(new URLSearchParams("hour=99&weeks=9999"));
+  check("clamps an out-of-range hour", bad.workoutHour === DEFAULT_CALENDAR_OPTIONS.workoutHour);
+  check("clamps out-of-range weeks", bad.weeks === DEFAULT_CALENDAR_OPTIONS.weeks);
+  const junk = parseCalendarOptions(new URLSearchParams("hour=abc&weeks=--"));
+  check("survives junk input", junk.workoutHour === DEFAULT_CALENDAR_OPTIONS.workoutHour && junk.weeks === DEFAULT_CALENDAR_OPTIONS.weeks);
+}
+
 console.log(`\n${pass} passed, ${fail} failed\n`);
 process.exit(fail > 0 ? 1 : 0);
