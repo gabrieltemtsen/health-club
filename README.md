@@ -320,6 +320,24 @@ deficit by March. Each check-in recalculates against today's bodyweight; changes
 under 50 kcal are treated as noise from a single weigh-in rather than a real
 shift.
 
+### Support
+
+`NEXT_PUBLIC_SUPPORT_TELEGRAM` (handle only, no `@`) drives every support link.
+`src/lib/support.ts` is the single source; `src/components/SupportLink.tsx` renders
+it inline or as a card.
+
+It's deliberately Telegram rather than email. Every support route that depends on
+email is useless in the exact situation where support is most needed — a sign-in
+link that never arrived, a plan that didn't send. So the contact appears on all
+the failure states: the "no plan for that email" screen, both payment failure
+states, and the coach page for billing questions the AI can't answer. Plus the
+footer, the plan page, and the footer of every email.
+
+The failure-state copy is specific rather than generic — the payment one says
+"if your bank says you were charged, don't pay again, message me with the time" —
+because a stuck customer needs to know what will happen, not just that a channel
+exists.
+
 ### SEO
 
 - **Metadata** — `src/app/layout.tsx`. Canonical URLs, `en-NG` locale, OG and

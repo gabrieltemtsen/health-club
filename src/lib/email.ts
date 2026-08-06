@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import type { Plan } from "./engine/types";
+import { telegramHandle, telegramUrl } from "./support";
 import { publicOrigin } from "./urls";
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -210,6 +211,9 @@ function shell(heading: string, inner: string) {
         </td></tr>
         <tr><td style="padding:28px 32px 32px;color:#23342C;font-size:15px;line-height:1.7;">${inner}</td></tr>
         <tr><td style="background:#F4F8F6;padding:18px 32px;color:#8A968F;font-size:11px;line-height:1.6;">
+          <p style="margin:0 0 10px;color:#4C5D55;font-size:12px;">
+            Need help? Message <a href="${telegramUrl()}" style="color:#0E7A4F;font-weight:600;">@${escape(telegramHandle())} on Telegram</a> — a real person, usually same day.
+          </p>
           General nutrition and exercise information, not medical advice. Speak to a doctor first if you are pregnant or breastfeeding, under 18, or manage a health condition.
         </td></tr>
       </table>
@@ -289,6 +293,9 @@ function html(plan: Plan, link: string) {
         </td></tr>
 
         <tr><td style="background:#F4F8F6;padding:20px 32px;color:#8A968F;font-size:11px;line-height:1.6;">
+          <p style="margin:0 0 10px;color:#4C5D55;font-size:12px;">
+            Need help? Message <a href="${telegramUrl()}" style="color:#0E7A4F;font-weight:600;">@${escape(telegramHandle())} on Telegram</a> — a real person, usually same day.
+          </p>
           General nutrition and exercise information, not medical advice. Speak to a doctor first if you are pregnant or breastfeeding, under 18, or manage a health condition. Full note on the last page of the PDF.
         </td></tr>
 
@@ -321,7 +328,7 @@ function text(plan: Plan, link: string) {
     ``,
     `Optional: coaching adds an AI that knows this plan, weekly check-ins that recalculate your targets, and fresh food every Monday. ${appUrl()}/subscribe?order=${plan.id}`,
     ``,
-    `Reply to this email if anything doesn't make sense.`,
+    `Reply to this email if anything doesn't make sense, or message @${telegramHandle()} on Telegram.`,
     ``,
     `General nutrition and exercise information, not medical advice.`,
   ]

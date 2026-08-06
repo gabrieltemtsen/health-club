@@ -1,5 +1,6 @@
 import Flow from "@/components/Flow";
 import { basePriceKobo, formatNaira } from "@/lib/promo";
+import { telegramHandle, telegramUrl } from "@/lib/support";
 import {
   faqSchema,
   graph,
@@ -29,7 +30,7 @@ function faqs(price: string) {
     },
     {
       q: "What if the plan doesn't fit my life?",
-      a: "Every meal in the week is built to the same calorie target, so days are interchangeable, and any protein swaps for any other protein. The structure is what matters. If it's genuinely unusable, reply to the delivery email — a real person reads those.",
+      a: "Every meal in the week is built to the same calorie target, so days are interchangeable, and any protein swaps for any other protein. The structure is what matters. If it's genuinely unusable, message me on Telegram (@${telegramHandle()}) or reply to the delivery email — a real person reads both.",
     },
     {
       q: "Is this safe if I have a health condition?",
@@ -418,6 +419,14 @@ export default function Home() {
               </a>
               <a href="/signin" className="text-[var(--color-muted)] hover:text-[var(--color-ink)]">
                 Sign in
+              </a>
+              <a
+                href={telegramUrl()}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+              >
+                Help
               </a>
             </div>
           </div>

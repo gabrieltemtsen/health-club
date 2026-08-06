@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import SupportLink from "@/components/SupportLink";
 import { Spinner } from "@/components/ui";
 
 type State =
@@ -101,6 +102,12 @@ export default function SuccessClient() {
         >
           Try again
         </a>
+        <div className="mt-5">
+          <SupportLink
+            variant="card"
+            reason="If your bank says you were charged, don't pay again — message me on Telegram with the time and I'll check it against Paystack."
+          />
+        </div>
       </div>
     );
   }
@@ -114,10 +121,14 @@ export default function SuccessClient() {
         <h1 className="text-xl font-bold">Still processing</h1>
         <p className="mt-2 leading-relaxed text-[var(--color-muted)]">
           Your payment is going through but confirmation is taking longer than usual.
-          Your plan will arrive by email within a few minutes — nothing is lost. If
-          it hasn&apos;t landed in 15 minutes, reply to your Paystack receipt and
-          we&apos;ll sort it out.
+          Your plan will arrive by email within a few minutes — nothing is lost.
         </p>
+        <div className="mt-5">
+          <SupportLink
+            variant="card"
+            reason="If it hasn't arrived in 15 minutes, message me on Telegram — I can see your payment and send your plan manually."
+          />
+        </div>
       </div>
     );
   }

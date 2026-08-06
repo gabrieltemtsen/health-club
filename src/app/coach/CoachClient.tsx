@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Macros } from "@/lib/engine/types";
 import type { CheckIn, ProgressSummary, SubscriptionStatus } from "@/lib/subscriber";
+import SupportLink from "@/components/SupportLink";
 import { Spinner, inputClass } from "@/components/ui";
 
 interface Msg {
@@ -450,6 +451,18 @@ function ProgressTab({
             .
           </p>
         )}
+      </section>
+
+      {/* Billing questions and bugs need a human, not the AI coach. */}
+      <section className="rounded-2xl border border-[var(--color-rule)] bg-white p-6">
+        <h2 className="font-bold">Something wrong?</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-muted)]">
+          Billing, access, or anything the coach can&apos;t help with — message a real
+          person.
+        </p>
+        <div className="mt-4">
+          <SupportLink variant="card" />
+        </div>
       </section>
     </div>
   );

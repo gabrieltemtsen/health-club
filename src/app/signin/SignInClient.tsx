@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import SupportLink from "@/components/SupportLink";
 import { Spinner, inputClass } from "@/components/ui";
 
 export default function SignInClient({ sender }: { sender: string }) {
@@ -100,6 +101,17 @@ export default function SignInClient({ sender }: { sender: string }) {
             Try a different email
           </button>
         </div>
+
+        <div className="mt-5">
+          <SupportLink
+            variant="card"
+            reason={
+              result.hasPaidOrder
+                ? "You've paid and we can see your order — message me on Telegram and I'll get your access working in minutes."
+                : "If you're sure you bought a plan with this address, message me on Telegram and I'll find it."
+            }
+          />
+        </div>
       </div>
     );
   }
@@ -145,6 +157,11 @@ export default function SignInClient({ sender }: { sender: string }) {
         >
           Use a different email
         </button>
+
+        <p className="mt-4 text-[13px] text-[var(--color-muted)]">
+          Nothing after checking spam? Message {" "}
+          <SupportLink /> on Telegram.
+        </p>
       </div>
     );
   }

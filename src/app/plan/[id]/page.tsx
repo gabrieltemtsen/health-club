@@ -4,6 +4,7 @@ import { buildPlan } from "@/lib/engine";
 import { formatNaira } from "@/lib/promo";
 import { getOrder, getSubscriber, updateOrder } from "@/lib/store";
 import { hasCoachAccess } from "@/lib/subscriber";
+import SupportLink from "@/components/SupportLink";
 
 export const metadata = { title: "Your plan", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -432,6 +433,17 @@ export default async function PlanPage({
             </div>
           </section>
         )}
+
+        <Card>
+          <H2>Need a hand?</H2>
+          <p className="mt-2.5 leading-relaxed text-[var(--color-muted)]">
+            Something not making sense, or a portion you can&apos;t work out? Message
+            me directly — I read every one.
+          </p>
+          <div className="mt-4">
+            <SupportLink variant="card" />
+          </div>
+        </Card>
 
         <Card>
           <H2>Before you start</H2>
