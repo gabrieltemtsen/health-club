@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
+import { sendWelcomeEmail } from "@/lib/email";
 import {
   ensureSubscriptionPlan,
   initializeSubscription,
   newReference,
   subscriptionPriceKobo,
 } from "@/lib/paystack";
+import { applyPromo } from "@/lib/promo";
 import { clientIp, rateLimit } from "@/lib/ratelimit";
 import { getOrder, getSubscriber, saveSubscriber, trackEvent } from "@/lib/store";
 import { hasCoachAccess, newSubscriber } from "@/lib/subscriber";
@@ -27,9 +29,11 @@ export async function POST(req: Request) {
   }
 
   let orderId = "";
+  let promoCode: string | undefined;
   try {
-    const body = (await req.json()) as { orderId?: string };
+    const body = (await req.json()) as { orderId?: string; promoCode?: string };
     orderId = String(body.orderId ?? "");
+    promoCode = body.promoCode ? String(body.promoCode) : undefined;
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
@@ -61,8 +65,49 @@ export async function POST(req: Request) {
   sub.intake = order.intake;
   await saveSubscriber(sub);
 
+  // The price is always recomputed server-side from the code. The client's idea
+  // of the amount is never trusted.
+  const promo = applyPromo(promoCode, "subscription");
+  const amountKobo = promo.valid ? promo.amountKobo : subscriptionPriceKobo();
+
+  // ── Comped access: no Paystack involvement at all ────────────────────────
+  if (promo.valid && promo.free) {
+    const months = promo.compMonths ?? 1;
+    const periodEnd = new Date();
+    periodEnd.setMonth(periodEnd.getMonth() + months);
+
+    sub.status = "active";
+    sub.subscribedAt ??= new Date().toISOString();
+    sub.periodEnd = periodEnd.toISOString();
+    sub.cancelledAt = undefined;
+    // No subscription code, so nothing will auto-renew — comped access simply
+    // lapses at periodEnd, which is what "free for N months" should mean.
+    sub.paystackSubscriptionCode = undefined;
+    await saveSubscriber(sub);
+
+    await trackEvent("subscription_comped");
+
+    try {
+      await sendWelcomeEmail(sub.email, sub.name);
+    } catch (err) {
+      console.error("[subscribe] welcome email failed", err);
+    }
+
+    return NextResponse.json({
+      free: true,
+      months,
+      message: `${promo.label} — you have ${months} month${months === 1 ? "" : "s"} of coaching. Nothing has been charged.`,
+    });
+  }
+
+  // ── Paid path ────────────────────────────────────────────────────────────
   try {
-    const planCode = await ensureSubscriptionPlan();
+    // One Paystack plan per price, so a percentage code becomes a recurring
+    // discount rather than a one-off one.
+    const planCode = await ensureSubscriptionPlan(
+      amountKobo,
+      promo.valid ? promo.percentOff : 0
+    );
     const reference = newReference();
 
     const init = await initializeSubscription({
@@ -75,6 +120,7 @@ export async function POST(req: Request) {
         orderId: order.id,
         name: order.name,
         email: order.email,
+        promoCode: promo.valid ? promo.code : undefined,
       },
     });
 
@@ -83,7 +129,8 @@ export async function POST(req: Request) {
     return NextResponse.json({
       authorizationUrl: init.authorization_url,
       reference: init.reference,
-      amountKobo: subscriptionPriceKobo(),
+      amountKobo,
+      promoCode: promo.valid ? promo.code : undefined,
     });
   } catch (err) {
     console.error("[subscribe] init failed", err);

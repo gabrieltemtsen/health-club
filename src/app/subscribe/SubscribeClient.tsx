@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Spinner } from "@/components/ui";
+import { Spinner, inputClass } from "@/components/ui";
 
 const FEATURES = [
   {
@@ -29,6 +29,40 @@ export default function SubscribeClient({ price }: { price: string }) {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [code, setCode] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [promo, setPromo] = useState<{
+    valid: boolean;
+    message: string;
+    amountKobo: number;
+    free: boolean;
+  } | null>(null);
+  const [comped, setComped] = useState<string | null>(null);
+
+  const displayPrice = promo?.valid
+    ? promo.free
+      ? "Free"
+      : `₦${(promo.amountKobo / 100).toLocaleString()}`
+    : price;
+
+  async function checkCode() {
+    if (!code.trim()) return;
+    setChecking(true);
+    setError("");
+    try {
+      const res = await fetch("/api/promo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // Codes are scoped per product, so the endpoint has to be told which.
+        body: JSON.stringify({ code, product: "subscription" }),
+      });
+      setPromo(await res.json());
+    } catch {
+      setError("Couldn't check that code.");
+    } finally {
+      setChecking(false);
+    }
+  }
 
   async function subscribe() {
     if (!orderId) {
@@ -41,7 +75,10 @@ export default function SubscribeClient({ price }: { price: string }) {
       const res = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId }),
+        body: JSON.stringify({
+          orderId,
+          promoCode: promo?.valid ? code : undefined,
+        }),
       });
       const json = await res.json();
       if (json.alreadySubscribed) {
@@ -52,12 +89,35 @@ export default function SubscribeClient({ price }: { price: string }) {
         setError(json.error ?? "Couldn't start the subscription.");
         return;
       }
+      // A 100% code grants access directly — there's no Paystack redirect.
+      if (json.free) {
+        setComped(json.message ?? "Your coaching is active.");
+        return;
+      }
       location.href = json.authorizationUrl;
     } catch {
       setError("Couldn't reach the server.");
     } finally {
       setLoading(false);
     }
+  }
+
+  if (comped) {
+    return (
+      <div className="w-full max-w-md rounded-2xl border-2 border-[var(--color-green)] bg-white p-8 text-center shadow-sm">
+        <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-[var(--color-wash)] text-3xl text-[var(--color-green)]">
+          ✓
+        </div>
+        <h1 className="text-2xl font-bold">You&apos;re in.</h1>
+        <p className="mt-3 leading-relaxed text-[var(--color-muted)]">{comped}</p>
+        <a
+          href="/coach"
+          className="mt-7 inline-flex rounded-xl bg-[var(--color-green)] px-6 py-3.5 font-semibold text-white transition-colors hover:bg-[var(--color-green-dark)]"
+        >
+          Open my coach
+        </a>
+      </div>
+    );
   }
 
   return (
@@ -91,11 +151,48 @@ export default function SubscribeClient({ price }: { price: string }) {
         </div>
 
         <div className="border-t border-[var(--color-rule)] bg-[var(--color-wash)] px-7 py-7 text-center">
+          {/* Promo */}
+          <div className="mx-auto mb-6 max-w-sm text-left">
+            <div className="flex gap-2">
+              <input
+                className={`${inputClass} py-2.5`}
+                placeholder="Promo code (optional)"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                onKeyDown={(e) => e.key === "Enter" && checkCode()}
+                aria-label="Promo code"
+              />
+              <button
+                type="button"
+                onClick={checkCode}
+                disabled={checking || !code.trim()}
+                className="shrink-0 rounded-xl border-2 border-[var(--color-rule)] bg-white px-5 font-semibold transition-colors hover:border-[var(--color-green)] disabled:opacity-40"
+              >
+                {checking ? <Spinner /> : "Apply"}
+              </button>
+            </div>
+            {promo?.message ? (
+              <p
+                className={`mt-2 text-sm ${
+                  promo.valid ? "text-[var(--color-green)]" : "text-red-600"
+                }`}
+              >
+                {promo.valid ? "✓ " : ""}
+                {promo.message}
+              </p>
+            ) : null}
+          </div>
+
           <div className="flex items-baseline justify-center gap-2">
+            {promo?.valid && !promo.free ? (
+              <span className="text-xl text-[var(--color-muted)] line-through">
+                {price}
+              </span>
+            ) : null}
             <span className="text-4xl font-bold text-[var(--color-green-dark)]">
-              {price}
+              {displayPrice}
             </span>
-            <span className="text-[var(--color-muted)]">/ month</span>
+            {!promo?.free && <span className="text-[var(--color-muted)]">/ month</span>}
           </div>
           <p className="mt-1 text-sm text-[var(--color-muted)]">
             Cancel any time, in two clicks, from your coach page.
@@ -108,10 +205,12 @@ export default function SubscribeClient({ price }: { price: string }) {
           >
             {loading ? (
               <>
-                <Spinner /> Taking you to payment…
+                <Spinner /> {promo?.free ? "Setting up…" : "Taking you to payment…"}
               </>
+            ) : promo?.free ? (
+              <>Start coaching — free</>
             ) : (
-              <>Start coaching — {price}/mo</>
+              <>Start coaching — {displayPrice}/mo</>
             )}
           </button>
 

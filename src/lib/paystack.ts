@@ -110,27 +110,46 @@ export function isValidWebhookSignature(
 
 // ── Subscriptions ───────────────────────────────────────────────────────────
 
-/** Monthly coaching price in kobo. */
+/** Monthly coaching price in kobo, before any discount. */
 export function subscriptionPriceKobo(): number {
   const raw = Number(process.env.NEXT_PUBLIC_SUBSCRIPTION_KOBO ?? 150000);
   return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 150000;
 }
 
 /**
- * Finds the coaching plan on Paystack, creating it if it doesn't exist.
+ * Finds a monthly coaching plan at the given price on Paystack, creating it if
+ * it doesn't exist.
  *
- * Doing this on demand means there's no manual dashboard step to forget during
- * setup, and no plan code to copy into an env var and mistype. The result is
- * cached in module scope for the lifetime of the serverless instance.
+ * There is one Paystack plan per distinct price, because a subscription is
+ * bound to a plan and a plan's amount is fixed — that's how a percentage
+ * discount becomes a recurring discount. A 30% code produces (and then reuses)
+ * a "… — 30% off" plan at ₦1,050.
+ *
+ * Doing this on demand means no dashboard step to forget and no plan code to
+ * mistype into an env var. Results are cached per-price for the lifetime of the
+ * serverless instance.
  */
-let cachedPlanCode: string | null = null;
+const cachedPlanCodes = new Map<number, string>();
 
-export async function ensureSubscriptionPlan(): Promise<string> {
-  if (process.env.PAYSTACK_PLAN_CODE) return process.env.PAYSTACK_PLAN_CODE;
-  if (cachedPlanCode) return cachedPlanCode;
+function planNameFor(amountKobo: number, percentOff: number): string {
+  const base = "Health Club Coaching (monthly)";
+  return percentOff > 0 ? `${base} — ${percentOff}% off` : base;
+}
 
-  const name = "Health Club Coaching (monthly)";
-  const amount = subscriptionPriceKobo();
+export async function ensureSubscriptionPlan(
+  amountKobo: number = subscriptionPriceKobo(),
+  percentOff = 0
+): Promise<string> {
+  // An explicitly configured plan code only applies to the undiscounted price;
+  // a discounted subscription still needs its own plan.
+  if (process.env.PAYSTACK_PLAN_CODE && percentOff === 0) {
+    return process.env.PAYSTACK_PLAN_CODE;
+  }
+
+  const cached = cachedPlanCodes.get(amountKobo);
+  if (cached) return cached;
+
+  const name = planNameFor(amountKobo, percentOff);
 
   const listRes = await fetch(`${BASE}/plan?perPage=100`, {
     headers: { Authorization: `Bearer ${secretKey()}` },
@@ -141,11 +160,13 @@ export async function ensureSubscriptionPlan(): Promise<string> {
     data?: { plan_code: string; name: string; amount: number; interval: string }[];
   };
 
+  // Match on amount and interval rather than name — the amount is what the
+  // customer is actually charged, and it's the field that must be right.
   const existing = list.data?.find(
-    (p) => p.name === name && p.amount === amount && p.interval === "monthly"
+    (p) => p.amount === amountKobo && p.interval === "monthly"
   );
   if (existing) {
-    cachedPlanCode = existing.plan_code;
+    cachedPlanCodes.set(amountKobo, existing.plan_code);
     return existing.plan_code;
   }
 
@@ -157,7 +178,7 @@ export async function ensureSubscriptionPlan(): Promise<string> {
     },
     body: JSON.stringify({
       name,
-      amount,
+      amount: amountKobo,
       interval: "monthly",
       currency: "NGN",
       description: "Weekly check-ins, recalculated targets and an AI coach.",
@@ -172,7 +193,7 @@ export async function ensureSubscriptionPlan(): Promise<string> {
     throw new Error(`Paystack plan create failed: ${created.message}`);
   }
 
-  cachedPlanCode = created.data.plan_code;
+  cachedPlanCodes.set(amountKobo, created.data.plan_code);
   return created.data.plan_code;
 }
 

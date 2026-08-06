@@ -835,9 +835,21 @@ function PreviewPanel({
         <h2 className="text-2xl font-bold">Your plan is ready.</h2>
         <p className="mx-auto mt-3 max-w-md text-[var(--color-muted)]">
           {freeDone.emailSent
-            ? "It's on its way to your inbox — check spam if it's not there in a couple of minutes."
+            ? "It's on its way to your inbox."
             : "The email didn't go through, but your plan is safe. Open it below."}
         </p>
+
+        {freeDone.emailSent && (
+          <div className="mt-5 rounded-xl border-l-4 border-[var(--color-amber)] bg-[var(--color-amber-soft)] px-4 py-3.5 text-left">
+            <p className="text-sm font-bold text-[#7a4d05]">
+              Not there in a couple of minutes? Check your spam folder.
+            </p>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-[#7a4d05]/90">
+              On Gmail, also check <strong>Promotions</strong>. Marking it{" "}
+              <em>Not spam</em> means your weekly emails arrive properly too.
+            </p>
+          </div>
+        )}
         <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
           <a
             href={`/plan/${freeDone.orderId}`}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { applyPromo } from "@/lib/promo";
+import { applyPromo, type Product } from "@/lib/promo";
 import { clientIp, rateLimit } from "@/lib/ratelimit";
 
 export const runtime = "nodejs";
@@ -16,12 +16,16 @@ export async function POST(req: Request) {
   }
 
   let code = "";
+  let product: Product = "plan";
   try {
-    const body = (await req.json()) as { code?: string };
+    const body = (await req.json()) as { code?: string; product?: string };
     code = String(body.code ?? "").slice(0, 40);
+    // A code valid for the plan is not necessarily valid for coaching, so the
+    // caller has to say which one it's asking about.
+    if (body.product === "subscription") product = "subscription";
   } catch {
     return NextResponse.json({ valid: false, message: "Invalid request." }, { status: 400 });
   }
 
-  return NextResponse.json(applyPromo(code));
+  return NextResponse.json(applyPromo(code, product));
 }

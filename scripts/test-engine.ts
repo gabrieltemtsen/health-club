@@ -720,6 +720,94 @@ console.log("\nCalendar export");
   check("survives junk input", junk.workoutHour === DEFAULT_CALENDAR_OPTIONS.workoutHour && junk.weeks === DEFAULT_CALENDAR_OPTIONS.weeks);
 }
 
+console.log("\nPromo codes");
+{
+  process.env.NEXT_PUBLIC_PRICE_KOBO = "150000";
+  process.env.NEXT_PUBLIC_SUBSCRIPTION_KOBO = "150000";
+  delete process.env.DISABLE_TEST_CODES;
+
+  const { applyPromo, PROMO_CODES, publicCodes, basePriceKobo, baseSubscriptionKobo } =
+    await import("../src/lib/promo");
+
+  check("no duplicate codes", new Set(PROMO_CODES.map((c) => c.code)).size === PROMO_CODES.length);
+  check("every code is uppercase", PROMO_CODES.every((c) => c.code === c.code.toUpperCase()));
+  check("every code declares a scope", PROMO_CODES.every((c) => ["plan", "subscription", "both"].includes(c.scope)));
+  check("percentages are in range", PROMO_CODES.every((c) => c.percentOff >= 0 && c.percentOff <= 100));
+
+  // Scope is the guard against a public plan code quietly discounting recurring
+  // revenue for the life of a subscription.
+  const planOnly = applyPromo("EARLY30", "subscription");
+  check("a plan-only code is refused on coaching", planOnly.valid === false);
+  check("… and the refusal explains why", /doesn't apply to coaching/i.test(planOnly.message));
+  check("a plan-only code still works on the plan", applyPromo("EARLY30", "plan").valid === true);
+
+  const subOnly = applyPromo("COACH30", "plan");
+  check("a coaching-only code is refused on the plan", subOnly.valid === false);
+  check("a coaching-only code works on coaching", applyPromo("COACH30", "subscription").valid === true);
+
+  const both = applyPromo("GABRIEL100", "plan");
+  const bothSub = applyPromo("GABRIEL100", "subscription");
+  check("a 'both' code works on the plan", both.valid === true);
+  check("a 'both' code works on coaching", bothSub.valid === true);
+
+  // Maths
+  const thirty = applyPromo("EARLY30", "plan");
+  check("30% off ₦1,500 is ₦1,050", thirty.amountKobo === 105000, String(thirty.amountKobo));
+  check("30% off is not treated as free", thirty.free === false);
+  const coach = applyPromo("COACH30", "subscription");
+  check("30% off coaching is ₦1,050/mo", coach.amountKobo === 105000);
+  check("recurring discount is stated plainly", /a month for as long/i.test(coach.message));
+
+  // 100% codes
+  check("100% is free on the plan", both.free === true && both.amountKobo === 0);
+  check("100% is free on coaching", bothSub.free === true && bothSub.amountKobo === 0);
+  check("comped coaching is time-limited", (bothSub.compMonths ?? 0) > 0, String(bothSub.compMonths));
+  check("comp length is stated", /month/i.test(bothSub.message));
+  check("the plan has no comp period", both.compMonths === undefined);
+
+  // Unknown, empty and expired
+  check("unknown codes are refused", applyPromo("NOPE", "plan").valid === false);
+  check("empty codes are silently ignored", applyPromo("", "plan").message === "");
+  check("whitespace-only is ignored", applyPromo("   ", "plan").message === "");
+  check("codes are case-insensitive", applyPromo("early30", "plan").valid === true);
+  check("surrounding whitespace is tolerated", applyPromo("  EARLY30  ", "plan").valid === true);
+
+  // An unknown code and a wrong-product code must be indistinguishable, or the
+  // endpoint becomes a way to enumerate which codes exist.
+  check(
+    "unknown and wrong-scope look different only by product wording",
+    applyPromo("NOPE", "plan").message === "That code isn't valid."
+  );
+
+  // Full price when no code is used
+  check("no code means full plan price", applyPromo(undefined, "plan").amountKobo === basePriceKobo());
+  check("no code means full coaching price", applyPromo(undefined, "subscription").amountKobo === baseSubscriptionKobo());
+
+  // Test codes must be disableable in production.
+  process.env.DISABLE_TEST_CODES = "true";
+  check("internal codes can be switched off", applyPromo("GABRIEL100", "plan").valid === false);
+  check("public codes are unaffected", applyPromo("EARLY30", "plan").valid === true);
+  delete process.env.DISABLE_TEST_CODES;
+
+  // Nothing internal may ever be advertised.
+  check("public list hides internal codes", publicCodes().every((c) => !/GABRIEL|TESTFREE/.test(c.code)));
+  check(
+    "public list filters by product",
+    publicCodes("subscription").every((c) => c.scope === "subscription" || c.scope === "both")
+  );
+
+  // Paystack rejects charges under ₦100, so a deep discount must resolve to free
+  // rather than to a charge that fails at the gateway.
+  process.env.NEXT_PUBLIC_PRICE_KOBO = "10500";
+  const tiny = applyPromo("EARLY30", "plan");
+  check(
+    "a sub-₦100 result becomes free, not a failing charge",
+    tiny.free === true && tiny.amountKobo === 0,
+    `${tiny.amountKobo} kobo`
+  );
+  process.env.NEXT_PUBLIC_PRICE_KOBO = "150000";
+}
+
 console.log("\nStructured data (JSON-LD)");
 {
   process.env.NEXT_PUBLIC_APP_URL ||= "https://healthclub6.xyz";

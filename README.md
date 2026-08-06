@@ -154,25 +154,55 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://healthclub6.xyz/api/cron/we
 
 ## Testing without spending money
 
-Two promo codes give 100% off and skip Paystack entirely, so you can exercise the
-whole pipeline — plan generation, PDF render, email send:
-
-| Code | Effect |
-| --- | --- |
-| `GABRIEL100` | Free. Your permanent test code. |
-| `TESTFREE` | Free. |
-| `EARLY30` | 30% off |
-| `NAIJA20` | 20% off |
-
-Set `DISABLE_TEST_CODES=true` in production if you want the free ones off.
-
 Codes live in `src/lib/promo.ts` — add a campaign by editing the array and
-redeploying. There's no admin CRUD to maintain, on purpose.
+redeploying. No admin CRUD to maintain, on purpose.
+
+| Code | Effect | Applies to |
+| --- | --- | --- |
+| `GABRIEL100` | Free (12 months of coaching) | Both |
+| `TESTFREE` | Free (1 month of coaching) | Both |
+| `EARLY30` | 30% off | Plan only |
+| `NAIJA20` | 20% off | Plan only |
+| `COACH30` | 30% off every month | Coaching only |
+
+**Adding one:**
+
+```ts
+{
+  code: "MYCODE",              // uppercase; matching is case-insensitive
+  percentOff: 25,
+  label: "Instagram — 25% off",
+  scope: "both",               // "plan" | "subscription" | "both"
+  expires: "2026-12-31",       // optional
+  compMonths: 3,               // only used when percentOff is 100
+}
+```
+
+**`scope` is the important field.** A code you post publicly for the ₦1,500 PDF
+should usually be `"plan"`. Give it `"both"` and it also discounts coaching —
+recurring revenue, for the life of every subscription that used it.
+
+**How discounts behave on each product:**
+
+- **The plan** — straightforward percentage off the one-time charge.
+- **Coaching, percentage code** — a Paystack subscription is bound to a plan with
+  a fixed amount, so there's no way to knock a percentage off a recurring charge.
+  Instead `ensureSubscriptionPlan()` creates (and then reuses) a Paystack plan at
+  the discounted price. **The discount therefore applies to every renewal, not
+  just the first month.** If you want first-month-only pricing instead, that
+  needs a discounted one-off charge plus a delayed full-price subscription — more
+  moving parts, and more that can fail unattended.
+- **Coaching, 100% code** — skips Paystack entirely and grants `compMonths` of
+  access directly. Nothing auto-renews, so comped access simply lapses. This is
+  what makes the whole coaching pipeline testable without a card.
+
+Set `DISABLE_TEST_CODES=true` in production to switch off the internal codes
+without deleting them.
 
 To check the plan engine and render a sample PDF without touching the browser:
 
 ```bash
-npm run test:engine     # 246 assertions, writes sample-plan.pdf
+npm run test:engine     # 279 assertions, writes sample-plan.pdf
 npm run typecheck
 npm run build
 ```
@@ -246,9 +276,19 @@ existed, `/admin` detects it and offers a one-click backfill (or
 `POST /api/admin/backfill`). Safe to run repeatedly; it never downgrades a
 paying subscriber.
 
-Sign-in requests for unknown addresses are logged server-side even though the
-response stays vague — otherwise a customer who mistypes their email hits a dead
-end nobody can diagnose.
+**Unknown emails are told plainly.** `/signin` used to always say "if that email
+has a plan, a link is on its way", on the standard reasoning that confirming an
+account lets a stranger enumerate your customer list. In practice that left real
+people staring at "check your email" forever with no way to work out why, and
+what it protected — whether some address buys nutrition plans — is close to
+worthless to an attacker. The endpoint now returns `found: false` and the page
+explains the two likely causes (bought under a different address; hasn't bought
+yet) with a link into the funnel.
+
+It also distinguishes "has a paid order but no sign-in record" — our bug, fixable
+with the backfill — from "we've never seen you", and logs which, so the same
+class of failure is diagnosable next time. Set `STRICT_AUTH_PRIVACY=true` to
+restore the vague behaviour.
 
 **Auth** is two HMAC-SHA256 tokens — a 20-minute magic link and a 30-day session
 cookie — with the purpose included in the signed material, so a sign-in link can
@@ -442,7 +482,7 @@ Obvious next moves, roughly in order of expected return:
 
 ## Verification status
 
-- `npm run test:engine` — **246 assertions passing.** BMR against hand-worked
+- `npm run test:engine` — **279 assertions passing.** BMR against hand-worked
   values, deficit/surplus bounds, calorie floors, macro coherence, meal targets,
   protein delivery, diet and allergy filtering, fasting contraindications,
   workout adaptation, input validation, PDF output across four intake shapes,

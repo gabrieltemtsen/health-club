@@ -138,11 +138,23 @@ export default function SuccessClient() {
           </>
         ) : (
           <>
-            Your plan is on its way to <strong>{state.email}</strong>. Check your spam
-            folder if it&apos;s not there in a couple of minutes.
+            Your plan is on its way to <strong>{state.email}</strong>.
           </>
         )}
       </p>
+
+      {!state.emailFailed && (
+        <div className="mt-5 rounded-xl border-l-4 border-[var(--color-amber)] bg-[var(--color-amber-soft)] px-4 py-3.5 text-left">
+          <p className="text-sm font-bold text-[#7a4d05]">
+            Not there in a couple of minutes? Check your spam folder.
+          </p>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-[#7a4d05]/90">
+            On Gmail, also check <strong>Promotions</strong>. Marking it{" "}
+            <em>Not spam</em> means your weekly emails arrive properly too. Either
+            way, your plan is safe — the buttons below always work.
+          </p>
+        </div>
+      )}
 
       <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
         <a
