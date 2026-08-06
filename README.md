@@ -1,13 +1,19 @@
 # Health Club
 
-A paid, no-login web app that turns nine questions into a personalised meal plan,
-workout plan and fasting schedule, delivered as a PDF by email. Built for the
-Nigerian market: every meal comes from food you can buy at any local market, and
-payment runs through Paystack at ₦1,500 one-time.
+Personalised nutrition and training for the Nigerian market, at
+[healthclub6.xyz](https://healthclub6.xyz).
+
+Two products:
+
+| | Price | What it is |
+| --- | --- | --- |
+| **The plan** | ₦1,500 one-time | Nine questions → a 14-page PDF: 7-day meal plan, 4-week training plan, fasting schedule, market list. No account needed. |
+| **Coaching** | ₦1,500/month | An AI coach that knows your plan, weekly check-ins that recalculate your targets, and a fresh meal rotation every Monday. |
 
 The funnel is deliberately shaped: the user gets their **real calorie and protein
 numbers free**, then pays for the part that actually changes behaviour — what to
-put on the plate tonight.
+put on the plate tonight. Coaching is only ever offered *after* they have a plan,
+because a coach with no plan to coach on isn't the product.
 
 ---
 
@@ -116,6 +122,34 @@ ADMIN_PASSWORD=something-long-and-random
 
 Then visit `/admin`.
 
+### 5. Coaching (only needed for the subscription)
+
+```
+AUTH_SECRET=            # openssl rand -base64 32
+GEMINI_API_KEY=         # aistudio.google.com/apikey
+GEMINI_MODEL=gemini-3.6-flash
+CRON_SECRET=            # any long random string
+NEXT_PUBLIC_SUBSCRIPTION_KOBO=150000
+```
+
+`AUTH_SECRET` signs the sign-in links and session cookies. Changing it signs
+everyone out; losing it is harmless beyond that, since no passwords are stored.
+
+The Paystack subscription plan is **created automatically** the first time
+someone subscribes — there's no dashboard step to forget. If you'd rather manage
+it by hand, create it in Paystack and set `PAYSTACK_PLAN_CODE`.
+
+The weekly email runs from `vercel.json` (Mondays, 06:00 UTC) and is protected by
+`CRON_SECRET`. To trigger it manually:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://healthclub6.xyz/api/cron/weekly
+```
+
+**Add these Paystack webhook events** (same webhook URL): `charge.success`,
+`subscription.create`, `subscription.disable`, `subscription.not_renew`,
+`invoice.update`. Without them, renewals and cancellations won't register.
+
 ---
 
 ## Testing without spending money
@@ -180,6 +214,58 @@ src/
     ├── validate.ts                  Trust boundary for all user input
     └── fulfil.ts                    plan → PDF → email (idempotent)
 ```
+
+### The coaching side
+
+```
+src/
+├── app/
+│   ├── signin/                      Magic-link sign-in (no passwords)
+│   ├── subscribe/                   The coaching offer
+│   ├── coach/                       Chat + progress tabs
+│   └── api/
+│       ├── auth/{request,callback,signout}/
+│       ├── subscribe/               Start billing · cancel/
+│       ├── coach/chat/              Streaming Gemini replies
+│       ├── coach/checkin/           Weigh-in + recalculation
+│       └── cron/weekly/             The Monday email
+└── lib/
+    ├── tokens.ts                    HMAC-signed magic-link + session tokens
+    ├── auth.ts                      Cookie handling on top of tokens.ts
+    ├── subscriber.ts                Subscriber record, access rules, progress maths
+    ├── coach.ts                     Gemini client + the system prompt + screening
+    └── lessons.ts                   24 hand-written weekly lessons
+```
+
+**Auth** is two HMAC-SHA256 tokens — a 20-minute magic link and a 30-day session
+cookie — with the purpose included in the signed material, so a sign-in link can
+never be replayed as a session. No passwords are stored, and
+`/api/auth/request` reports success whether or not the address is known, because
+telling an anonymous caller "no account with that email" turns it into a way to
+enumerate your customer list.
+
+**The coach** is grounded rather than generic: the system prompt carries their
+calorie target, macros, diet restrictions, training split, fasting protocol, day
+one of their actual meal plan, and their weight trend. Answers are about them.
+
+**Safety is two layers, deliberately.** The system prompt sets hard limits — no
+diagnosis, no medication, no helping anyone eat below their plan's floors, stop
+coaching entirely on any sign of disordered eating. But prompts can be talked
+around, so `screenMessage()` runs a deterministic regex check *before the model
+sees anything* and hands back a fixed referral response for self-harm, purging,
+starvation and compulsive-exercise language. An AI cheerfully coaching someone
+through a crisis is bad enough to be worth two independent layers.
+
+That screening is tested with 30+ phrasings. An early version anchored its
+patterns with a trailing `\b` and silently failed to match "bulimic" or "making
+myself throw up" — the exact phrasings people actually use. The tests exist
+because that bug shipped once.
+
+**Recalculation** is why the subscription is worth paying for. As someone loses
+weight their maintenance falls, so a target set in January stops producing a
+deficit by March. Each check-in recalculates against today's bodyweight; changes
+under 50 kcal are treated as noise from a single weigh-in rather than a real
+shift.
 
 ### The engine is a pure function
 
@@ -261,6 +347,16 @@ Already built in:
   payment alone. See `findOrRecoverOrder()` in `src/lib/fulfil.ts`. Money taken
   with nothing delivered is the one failure worth engineering against twice.
 
+Known trade-offs worth knowing about before you scale:
+
+- `getSubscriberBySubscriptionCode()` scans all subscribers. Fine into the low
+  thousands; add a `subcode:` → email index in Redis past that.
+- The weekly cron runs subscribers serially in one function. Vercel caps at 300s,
+  so past roughly 400 subscribers this needs batching or a queue.
+- Chat history is capped at 60 messages per subscriber and sent whole to Gemini
+  each turn. That's the right shape now; at higher volume you'd summarise older
+  turns instead of resending them.
+
 Obvious next moves, roughly in order of expected return:
 
 1. **WhatsApp delivery.** Open rates in Nigeria dwarf email. The plan link is
@@ -279,16 +375,26 @@ Obvious next moves, roughly in order of expected return:
 
 ## Verification status
 
-- `npm run test:engine` — 92 assertions passing. Covers BMR against hand-worked
+- `npm run test:engine` — **185 assertions passing.** BMR against hand-worked
   values, deficit/surplus bounds, calorie floors, macro coherence, meal targets,
   protein delivery, diet and allergy filtering, fasting contraindications,
-  workout adaptation, input validation, and PDF output across four intake shapes.
-- `src/lib` typechecks clean under `strict`.
+  workout adaptation, input validation, PDF output across four intake shapes,
+  token signing and tampering, subscription access rules, crisis screening
+  (30+ phrasings), system-prompt grounding, progress maths and recalculation.
+- The whole of `src` typechecks clean under `strict`.
 - The generated PDF was rendered and inspected page by page.
 
-Not yet run: `npm run build` and the browser flow end to end — the sandbox this
-was built in couldn't complete a `next` install. **Run `npm run build` first
-thing**, and do one real test purchase with `GABRIEL100` before going live.
+Not run in the sandbox: `npm run build`, and the browser flow end to end. **Run
+`npm run build` before deploying.**
+
+### Test the coaching flow
+
+1. Buy a plan with promo code `GABRIEL100` (free).
+2. On the success page, click *See how coaching works*.
+3. Subscribe with a Paystack **test card**: `4084 0840 8408 4081`, any future
+   expiry, CVV `408`.
+4. You land on `/coach`. Ask it something, then log a weight on the Progress tab.
+5. Trigger the weekly email with the `curl` command above.
 
 ---
 

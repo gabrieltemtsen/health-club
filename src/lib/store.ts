@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { Intake, Plan } from "./engine/types";
+import type { Subscriber } from "./subscriber";
 
 // ────────────────────────────────────────────────────────────────────────────
 // Storage.
@@ -146,6 +147,80 @@ export async function updateOrder(
   const merged = { ...existing, ...patch };
   await saveOrder(merged);
   return merged;
+}
+
+// ── Subscribers ─────────────────────────────────────────────────────────────
+
+const SUB_FILE = path.join(DATA_DIR, "subscribers.json");
+
+function subKey(email: string) {
+  return `sub:${email.toLowerCase().trim()}`;
+}
+
+async function readSubFile(): Promise<Record<string, Subscriber>> {
+  try {
+    return JSON.parse(await fs.readFile(SUB_FILE, "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+export async function saveSubscriber(sub: Subscriber): Promise<void> {
+  const email = sub.email.toLowerCase().trim();
+  const record = { ...sub, email };
+
+  if (useRedis) {
+    await redis(["SET", subKey(email), JSON.stringify(record)]);
+    await redis(["SADD", "subscribers", email]);
+    return;
+  }
+  const db = await readSubFile();
+  db[email] = record;
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(SUB_FILE, JSON.stringify(db, null, 2), "utf8");
+}
+
+export async function getSubscriber(email: string): Promise<Subscriber | null> {
+  const key = email.toLowerCase().trim();
+  if (useRedis) {
+    const raw = (await redis(["GET", subKey(key)])) as string | null;
+    return raw ? (JSON.parse(raw) as Subscriber) : null;
+  }
+  return (await readSubFile())[key] ?? null;
+}
+
+export async function updateSubscriber(
+  email: string,
+  patch: Partial<Subscriber>
+): Promise<Subscriber | null> {
+  const existing = await getSubscriber(email);
+  if (!existing) return null;
+  const merged = { ...existing, ...patch };
+  await saveSubscriber(merged);
+  return merged;
+}
+
+export async function listSubscribers(): Promise<Subscriber[]> {
+  if (useRedis) {
+    const emails = (await redis(["SMEMBERS", "subscribers"])) as string[] | null;
+    if (!emails?.length) return [];
+    const raws = (await redis([
+      "MGET",
+      ...emails.map((e) => subKey(e)),
+    ])) as (string | null)[];
+    return raws
+      .filter((r): r is string => Boolean(r))
+      .map((r) => JSON.parse(r) as Subscriber);
+  }
+  return Object.values(await readSubFile());
+}
+
+/** Finds a subscriber by their Paystack subscription code (for webhooks). */
+export async function getSubscriberBySubscriptionCode(
+  code: string
+): Promise<Subscriber | null> {
+  const all = await listSubscribers();
+  return all.find((s) => s.paystackSubscriptionCode === code) ?? null;
 }
 
 /** Counts a funnel event. Cheap, aggregate-only, no personal data. */

@@ -852,6 +852,25 @@ function PreviewPanel({
             Download PDF
           </a>
         </div>
+
+        <div className="rule-fade my-7" />
+
+        <div className="rounded-2xl bg-[var(--color-cream)] p-5 text-left">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--color-green)]">
+            Optional
+          </p>
+          <p className="mt-2 font-bold">Want it to answer back?</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-muted)]">
+            Add coaching for an AI that knows this plan, weekly check-ins that
+            recalculate your targets, and fresh food every Monday.
+          </p>
+          <a
+            href={`/subscribe?order=${encodeURIComponent(freeDone.orderId)}`}
+            className="mt-4 inline-flex rounded-xl border-2 border-[var(--color-green)] px-5 py-2.5 text-sm font-semibold text-[var(--color-green-dark)] transition-colors hover:bg-[var(--color-green)] hover:text-white"
+          >
+            See how coaching works
+          </a>
+        </div>
       </div>
     );
   }

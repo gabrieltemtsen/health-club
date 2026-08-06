@@ -55,6 +55,168 @@ export async function sendPlanEmail(plan: Plan, pdf: Buffer) {
   return data;
 }
 
+// ── Magic link ──────────────────────────────────────────────────────────────
+
+export async function sendMagicLinkEmail(email: string, name: string, link: string) {
+  const first = name.split(" ")[0] || "there";
+  const { error } = await client().emails.send({
+    from: process.env.EMAIL_FROM || `${brand()} <onboarding@resend.dev>`,
+    to: email,
+    replyTo: process.env.EMAIL_REPLY_TO,
+    subject: `Your ${brand()} sign-in link`,
+    html: shell(
+      `Sign in, ${escape(first)}`,
+      `<p style="margin:0 0 22px;">Tap the button to open your coach. The link works for 20 minutes.</p>
+       ${button(link, "Sign me in")}
+       <p style="margin:22px 0 0;color:#6B7A72;font-size:13px;">If you didn't ask for this, ignore it — nothing happens until the link is opened.</p>`
+    ),
+    text: `Sign in to ${brand()}:\n\n${link}\n\nThe link works for 20 minutes.`,
+  });
+  if (error) throw new Error(`Resend: ${JSON.stringify(error)}`);
+}
+
+// ── Subscription welcome ────────────────────────────────────────────────────
+
+export async function sendWelcomeEmail(email: string, name: string) {
+  const first = name.split(" ")[0] || "there";
+  const link = `${appUrl()}/coach`;
+
+  const { error } = await client().emails.send({
+    from: process.env.EMAIL_FROM || `${brand()} <onboarding@resend.dev>`,
+    to: email,
+    replyTo: process.env.EMAIL_REPLY_TO,
+    subject: `You're in, ${first} — your coach is ready`,
+    html: shell(
+      `Welcome, ${escape(first)}`,
+      `<p style="margin:0 0 16px;">Your coaching subscription is active. Here's what happens now:</p>
+       <ul style="margin:0 0 22px;padding-left:20px;color:#23342C;line-height:1.75;">
+         <li><strong>Ask anything, any time.</strong> Your coach knows your plan, your numbers and your progress.</li>
+         <li><strong>Check in weekly.</strong> Log your weight and your targets get recalculated as your body changes.</li>
+         <li><strong>An email every Monday</strong> with a fresh 7-day meal rotation and one thing worth knowing.</li>
+       </ul>
+       ${button(link, "Open my coach")}
+       <p style="margin:22px 0 0;color:#6B7A72;font-size:13px;">Cancel any time from your coach page — you keep access to the end of the month you've paid for.</p>`
+    ),
+    text: `Welcome to ${brand()} coaching, ${first}.\n\nOpen your coach: ${link}\n\nCheck in weekly and your targets get recalculated as your body changes.`,
+  });
+  if (error) throw new Error(`Resend: ${JSON.stringify(error)}`);
+}
+
+// ── Weekly ──────────────────────────────────────────────────────────────────
+
+export interface WeeklyEmailInput {
+  email: string;
+  name: string;
+  verdict: string;
+  targetMessage: string;
+  targetsChanged: boolean;
+  lesson: { title: string; body: string; action: string };
+  sampleDay: { slot: string; items: string; kcal: number }[];
+  needsCheckIn: boolean;
+}
+
+export async function sendWeeklyEmail(input: WeeklyEmailInput) {
+  const first = input.name.split(" ")[0] || "there";
+  const coach = `${appUrl()}/coach`;
+
+  const html = shell(
+    `This week, ${escape(first)}`,
+    `
+    ${
+      input.needsCheckIn
+        ? `<div style="background:#FFF8EC;border-left:4px solid #C97A0E;padding:14px 16px;border-radius:8px;margin:0 0 22px;">
+             <p style="margin:0;font-weight:600;color:#8A5A0B;">Time to weigh in</p>
+             <p style="margin:6px 0 0;font-size:14px;color:#6B5330;">It's been a while. One number takes ten seconds and it's what keeps your targets accurate.</p>
+           </div>`
+        : ""
+    }
+
+    <p style="margin:0 0 8px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#6B7A72;">Where you are</p>
+    <p style="margin:0 0 22px;font-size:15px;line-height:1.7;">${escape(input.verdict)}</p>
+
+    <div style="background:${input.targetsChanged ? "#EFF6F2" : "#F6F8F7"};border-radius:10px;padding:16px 18px;margin:0 0 24px;">
+      <p style="margin:0 0 4px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#6B7A72;">Your targets</p>
+      <p style="margin:0;font-size:15px;line-height:1.7;color:#23342C;">${escape(input.targetMessage)}</p>
+    </div>
+
+    <p style="margin:0 0 10px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#6B7A72;">This week's food — day one</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border-collapse:collapse;">
+      ${input.sampleDay
+        .map(
+          (m) => `<tr>
+            <td style="padding:9px 0;border-bottom:1px solid #E7EEEA;vertical-align:top;">
+              <div style="font-weight:600;font-size:14px;color:#101C16;">${escape(m.slot)}</div>
+              <div style="font-size:13px;color:#6B7A72;line-height:1.55;">${escape(m.items)}</div>
+            </td>
+            <td style="padding:9px 0;border-bottom:1px solid #E7EEEA;text-align:right;vertical-align:top;white-space:nowrap;font-size:13px;color:#0E7A4F;font-weight:600;">${m.kcal} kcal</td>
+          </tr>`
+        )
+        .join("")}
+    </table>
+
+    <div style="border:1px solid #E7EEEA;border-radius:10px;padding:18px;margin:0 0 24px;">
+      <p style="margin:0 0 4px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:#0E7A4F;">This week's lesson</p>
+      <p style="margin:0 0 10px;font-size:17px;font-weight:700;color:#101C16;">${escape(input.lesson.title)}</p>
+      <p style="margin:0 0 12px;font-size:14px;line-height:1.7;color:#23342C;">${escape(input.lesson.body)}</p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:#0A4F34;"><strong>Do this:</strong> ${escape(input.lesson.action)}</p>
+    </div>
+
+    ${button(coach, input.needsCheckIn ? "Log my weight" : "Open my coach")}
+
+    <p style="margin:22px 0 0;color:#6B7A72;font-size:13px;">Got a question about any of this? Reply here, or ask your coach — it knows your plan.</p>`
+  );
+
+  const { error } = await client().emails.send({
+    from: process.env.EMAIL_FROM || `${brand()} <onboarding@resend.dev>`,
+    to: input.email,
+    replyTo: process.env.EMAIL_REPLY_TO,
+    subject: input.targetsChanged
+      ? `${first}, your targets have changed`
+      : `${first} — this week's plan and one thing worth knowing`,
+    html,
+    text: [
+      `This week, ${first}.`,
+      ``,
+      input.verdict,
+      ``,
+      input.targetMessage,
+      ``,
+      `${input.lesson.title}`,
+      input.lesson.body,
+      `Do this: ${input.lesson.action}`,
+      ``,
+      `Open your coach: ${coach}`,
+    ].join("\n"),
+  });
+  if (error) throw new Error(`Resend: ${JSON.stringify(error)}`);
+}
+
+// ── Shared chrome ───────────────────────────────────────────────────────────
+
+function button(href: string, label: string) {
+  return `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#0E7A4F;border-radius:8px;">
+    <a href="${href}" style="display:inline-block;padding:14px 32px;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;">${label}</a>
+  </td></tr></table>`;
+}
+
+function shell(heading: string, inner: string) {
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#F4F8F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F8F6;padding:28px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;">
+        <tr><td style="background:#0A4F34;padding:30px 32px 26px;">
+          <div style="color:#8FD9B6;font-size:11px;letter-spacing:2px;font-weight:700;">${escape(brand().toUpperCase())}</div>
+          <div style="color:#ffffff;font-size:24px;font-weight:700;line-height:1.25;margin-top:10px;">${heading}</div>
+        </td></tr>
+        <tr><td style="padding:28px 32px 32px;color:#23342C;font-size:15px;line-height:1.7;">${inner}</td></tr>
+        <tr><td style="background:#F4F8F6;padding:18px 32px;color:#8A968F;font-size:11px;line-height:1.6;">
+          General nutrition and exercise information, not medical advice. Speak to a doctor first if you are pregnant or breastfeeding, under 18, or manage a health condition.
+        </td></tr>
+      </table>
+    </td></tr>
+  </table></body></html>`;
+}
+
 function slug(name: string) {
   return (
     name

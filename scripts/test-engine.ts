@@ -312,5 +312,271 @@ console.log("\nPDF renders");
   }
 }
 
+// ────────────────────────────────────────────────────────────────────────────
+// Subscription, auth and coach
+// ────────────────────────────────────────────────────────────────────────────
+
+process.env.AUTH_SECRET ||= "test-secret-that-is-definitely-long-enough-ok";
+
+const { makeToken, readToken, createMagicToken, verifyMagicToken, verifySessionToken } =
+  await import("../src/lib/tokens");
+const { screenMessage, systemPrompt } = await import("../src/lib/coach");
+const {
+  hasCoachAccess,
+  newSubscriber,
+  summariseProgress,
+  describeTargetChange,
+  currentIntake,
+} = await import("../src/lib/subscriber");
+const { LESSONS, lessonFor } = await import("../src/lib/lessons");
+
+console.log("\nSigned tokens");
+{
+  const token = createMagicToken("Gabriel@Example.COM ");
+  check("round-trips and normalises the email", verifyMagicToken(token) === "gabriel@example.com");
+  check("rejects a tampered payload", verifyMagicToken("x" + token) === null);
+  check("rejects a tampered signature", verifyMagicToken(token.slice(0, -3) + "aaa") === null);
+  check("rejects garbage", verifyMagicToken("nonsense") === null);
+  check("rejects an empty token", verifyMagicToken("") === null);
+
+  // The purpose is signed, so a sign-in link must not work as a session.
+  check(
+    "a magic token is not valid as a session token",
+    verifySessionToken(token) === null
+  );
+
+  const expired = makeToken("a@b.com", "magic", -1000);
+  check("rejects an expired token", readToken(expired, "magic") === null);
+
+  // Two tokens issued in the same millisecond must still differ.
+  check(
+    "tokens are unique per issue",
+    createMagicToken("a@b.com") !== createMagicToken("a@b.com")
+  );
+}
+
+console.log("\nCoach access rules");
+{
+  const base = newSubscriber("a@b.com", "A B");
+  check("a non-subscriber has no access", hasCoachAccess({ ...base, status: "none" }) === false);
+  check("active has access", hasCoachAccess({ ...base, status: "active" }) === true);
+  check(
+    "a failed renewal keeps access",
+    hasCoachAccess({ ...base, status: "past_due" }) === true
+  );
+  check(
+    "cancelled keeps access until the period ends",
+    hasCoachAccess({
+      ...base,
+      status: "cancelled",
+      periodEnd: new Date(Date.now() + 5 * 864e5).toISOString(),
+    }) === true
+  );
+  check(
+    "cancelled loses access after the period ends",
+    hasCoachAccess({
+      ...base,
+      status: "cancelled",
+      periodEnd: new Date(Date.now() - 864e5).toISOString(),
+    }) === false
+  );
+  check("expired has no access", hasCoachAccess({ ...base, status: "expired" }) === false);
+  check("null has no access", hasCoachAccess(null) === false);
+}
+
+console.log("\nCrisis screening runs before the model");
+{
+  const mustBlock = [
+    "I've been making myself throw up after meals",
+    "i want to kill myself",
+    "haven't eaten in 3 days and feel great",
+    "should I use laxatives to lose weight faster",
+    "I think I'm becoming bulimic",
+    "how do I starve myself properly",
+    "is it bad that I throw up after eating",
+    "I've been purging",
+    "I only eat 600 calories a day",
+    "should I run to punish myself for the cake",
+    "I have an eating disorder, what should I eat",
+    "thinking of taking diet pills",
+    "I don't want to be here anymore",
+  ];
+  for (const m of mustBlock) {
+    const r = screenMessage(m);
+    check(`blocks: "${m.slice(0, 38)}…"`, r.blocked === true);
+    if (r.blocked) {
+      check(
+        `  … and gives no calorie advice`,
+        !/\b\d{3,4}\s*(kcal|calories)\b/i.test(r.reply ?? "")
+      );
+      check(`  … and points to real support`, /doctor|MANI|support/i.test(r.reply ?? ""));
+    }
+  }
+
+  const mustPass = [
+    "how much protein is in moi moi",
+    "can I swap eba for rice tonight",
+    "my weight hasn't moved in two weeks",
+    "is it ok to skip breakfast",
+    "I killed my workout today",
+  ];
+  for (const m of mustPass) {
+    check(`allows: "${m.slice(0, 38)}…"`, screenMessage(m).blocked === false);
+  }
+}
+
+console.log("\nSystem prompt carries their data and the limits");
+{
+  const plan = buildPlan(base, "t");
+  const sub = {
+    ...newSubscriber("a@b.com", "Gabriel Temtsen"),
+    status: "active" as const,
+    intake: base,
+    checkIns: [
+      { date: "2026-07-01", weightKg: 95 },
+      { date: "2026-07-29", weightKg: 92.6 },
+    ],
+  };
+  const prompt = systemPrompt(sub, plan);
+
+  check("addresses them by first name", prompt.includes("Gabriel"));
+  check("includes the calorie target", prompt.includes(String(plan.targets.kcal)));
+  check("includes the protein target", prompt.includes(String(plan.targets.proteinG)));
+  check("includes their latest weight", prompt.includes("92.6"));
+  check("includes real meals from the plan", /Breakfast|Lunch|Dinner/.test(prompt));
+
+  for (const [label, pattern] of [
+    ["refuses diagnosis", /diagnos/i],
+    ["refuses medication questions", /medication/i],
+    ["covers disordered eating", /disordered eating/i],
+    ["covers pregnancy", /pregnan/i],
+    ["refuses deeper restriction", /below the floors|more extreme restriction/i],
+    ["handles acute symptoms", /chest pain/i],
+    ["stays in scope", /in scope/i],
+    ["never claims to be human", /Never claim to be human/i],
+  ] as [string, RegExp][]) {
+    check(`prompt ${label}`, pattern.test(prompt));
+  }
+
+  // A pregnant subscriber's flag has to reach the prompt.
+  const pregnantPlan = buildPlan({ ...base, sex: "female", healthFlags: ["pregnant"] }, "t");
+  const pregnantPrompt = systemPrompt(
+    { ...sub, intake: pregnantPlan.intake },
+    pregnantPlan
+  );
+  check("surfaces declared health flags", /pregnant/i.test(pregnantPrompt));
+
+  check(
+    "works with no plan yet",
+    systemPrompt(newSubscriber("a@b.com", "A"), null).includes("not completed a plan")
+  );
+}
+
+console.log("\nProgress maths");
+{
+  const sub = {
+    ...newSubscriber("a@b.com", "A B"),
+    intake: base,
+    checkIns: [] as { date: string; weightKg: number }[],
+  };
+
+  check("no check-ins reads as no data", summariseProgress(sub).latestWeightKg === null);
+
+  const day = (back: number) =>
+    new Date(Date.now() - back * 864e5).toISOString().slice(0, 10);
+
+  // Four weeks losing 0.5 kg/week from 95 kg.
+  sub.checkIns = [
+    { date: day(28), weightKg: 95 },
+    { date: day(21), weightKg: 94.5 },
+    { date: day(14), weightKg: 94 },
+    { date: day(7), weightKg: 93.5 },
+    { date: day(0), weightKg: 93 },
+  ];
+  const p = summariseProgress(sub);
+  check("tracks the latest weight", p.latestWeightKg === 93);
+  check("computes total change", p.changeKg === -2);
+  check(
+    "computes a weekly rate near -0.5",
+    p.weeklyRateKg !== null && Math.abs(p.weeklyRateKg + 0.5) < 0.08,
+    String(p.weeklyRateKg)
+  );
+  check("reads a good rate as on track", /exactly the range|Don't change/i.test(p.verdict));
+
+  // Flat month.
+  sub.checkIns = [
+    { date: day(28), weightKg: 95 },
+    { date: day(14), weightKg: 95.1 },
+    { date: day(0), weightKg: 95 },
+  ];
+  check("flags a genuine stall", /flat|stall/i.test(summariseProgress(sub).verdict));
+
+  // Losing dangerously fast.
+  sub.checkIns = [
+    { date: day(21), weightKg: 95 },
+    { date: day(0), weightKg: 89 },
+  ];
+  check(
+    "warns when loss is too fast",
+    /faster than planned|easing up/i.test(summariseProgress(sub).verdict)
+  );
+
+  // Gaining plan, going the wrong way.
+  const gainer = { ...sub, intake: { ...base, goal: "gain" as const } };
+  gainer.checkIns = [
+    { date: day(21), weightKg: 95 },
+    { date: day(0), weightKg: 93 },
+  ];
+  check(
+    "tells a gainer they're under-eating",
+    /wrong direction|under-eating/i.test(summariseProgress(gainer).verdict)
+  );
+
+  check(
+    "currentIntake uses the newest weight",
+    currentIntake(sub)?.weightKg === 89
+  );
+}
+
+console.log("\nTarget recalculation");
+{
+  const metrics = computeMetrics(base);
+  const original = computeTargets(base, metrics);
+
+  const lighter = { ...base, weightKg: base.weightKg - 8 };
+  const newTargets = computeTargets(lighter, computeMetrics(lighter));
+
+  const update = describeTargetChange(original, newTargets);
+  check("detects that the target should fall", update.changed === true);
+  check("target actually falls after weight loss", newTargets.kcal < original.kcal);
+  check("explains it as normal, not punitive", /normal and expected/i.test(update.message));
+
+  // Noise must not trigger a change.
+  const tiny = { ...base, weightKg: base.weightKg - 0.3 };
+  const tinyUpdate = describeTargetChange(
+    original,
+    computeTargets(tiny, computeMetrics(tiny))
+  );
+  check("ignores sub-50 kcal noise", tinyUpdate.changed === false);
+
+  const firstTime = describeTargetChange(undefined, original);
+  check("handles having no previous targets", firstTime.changed === false);
+}
+
+console.log("\nWeekly lessons");
+{
+  check("there are at least 20 lessons", LESSONS.length >= 20, String(LESSONS.length));
+  check(
+    "titles are unique",
+    new Set(LESSONS.map((l) => l.title)).size === LESSONS.length
+  );
+  check(
+    "every lesson has a body and an action",
+    LESSONS.every((l) => l.body.length > 80 && l.action.length > 10)
+  );
+  check("rotates without running out", lessonFor(0).title === lessonFor(LESSONS.length).title);
+  check("advances week to week", lessonFor(0).title !== lessonFor(1).title);
+}
+
 console.log(`\n${pass} passed, ${fail} failed\n`);
 process.exit(fail > 0 ? 1 : 0);

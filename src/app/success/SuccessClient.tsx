@@ -162,6 +162,28 @@ export default function SuccessClient() {
       <p className="mt-6 text-sm text-[var(--color-muted)]">
         Bookmark this page — the link above is your permanent copy.
       </p>
+
+      <div className="rule-fade my-7" />
+
+      {/* Coaching offered only here, after they have a plan for it to coach on. */}
+      <div className="rounded-2xl bg-[var(--color-cream)] p-5 text-left">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--color-green)]">
+          Optional
+        </p>
+        <p className="mt-2 font-bold text-[var(--color-ink)]">
+          Want it to answer back?
+        </p>
+        <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-muted)]">
+          Add coaching and you get an AI that knows this plan inside out, weekly
+          check-ins that recalculate your targets, and fresh food every Monday.
+        </p>
+        <a
+          href={`/subscribe?order=${encodeURIComponent(state.orderId)}`}
+          className="mt-4 inline-flex rounded-xl border-2 border-[var(--color-green)] px-5 py-2.5 text-sm font-semibold text-[var(--color-green-dark)] transition-colors hover:bg-[var(--color-green)] hover:text-white"
+        >
+          See how coaching works
+        </a>
+      </div>
     </div>
   );
 }

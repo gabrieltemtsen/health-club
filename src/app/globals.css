@@ -1,18 +1,34 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #101c16;
+  /* Ink */
+  --color-ink: #0d1712;
   --color-ink-soft: #2a3b33;
-  --color-muted: #6b7a72;
+  --color-muted: #67766e;
+
+  /* Brand green */
   --color-green: #0e7a4f;
-  --color-green-dark: #0a4f34;
+  --color-green-dark: #073b28;
+  --color-green-mid: #0a5c3b;
   --color-green-light: #8fd9b6;
-  --color-wash: #eff6f2;
-  --color-amber: #c97a0e;
-  --color-rule: #dce7e0;
+  --color-green-glow: #c9f0dc;
+
+  /* Surfaces */
+  --color-wash: #eef6f1;
+  --color-cream: #fbf9f4;
+  --color-rule: #dde7e1;
+
+  /* Accent */
+  --color-amber: #c07708;
+  --color-amber-soft: #fdf3e2;
 
   --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Inter, Helvetica, Arial, sans-serif;
+
+  --shadow-card: 0 1px 2px rgba(13, 23, 18, 0.04),
+    0 8px 24px -12px rgba(13, 23, 18, 0.12);
+  --shadow-lift: 0 2px 4px rgba(13, 23, 18, 0.05),
+    0 18px 40px -16px rgba(13, 23, 18, 0.18);
 }
 
 :root {
@@ -32,9 +48,15 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Inputs get a consistent, thumb-friendly baseline. 16px minimum stops iOS
-   Safari zooming the viewport when a field is focused, which on a multi-step
-   form reads as the page jumping around. */
+/* Tighter tracking on large text — default spacing looks loose at display sizes. */
+h1,
+h2,
+h3 {
+  letter-spacing: -0.021em;
+}
+
+/* 16px minimum stops iOS Safari zooming the viewport on focus, which on a
+   multi-step form reads as the page lurching sideways. */
 input,
 select,
 textarea,
@@ -58,10 +80,49 @@ input[type="number"] {
   border-radius: 4px;
 }
 
+/* ── Texture ─────────────────────────────────────────────────────────────── */
+
+.bg-grain {
+  background-color: var(--color-green-dark);
+  background-image:
+    radial-gradient(
+      ellipse 80% 60% at 15% -10%,
+      rgba(143, 217, 182, 0.18),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 60% 50% at 95% 10%,
+      rgba(192, 119, 8, 0.14),
+      transparent 70%
+    );
+}
+
+.bg-soft {
+  background-image: radial-gradient(
+    ellipse 70% 55% at 50% 0%,
+    var(--color-wash),
+    transparent 75%
+  );
+}
+
+/* Hairline that fades at both ends — reads as more considered than a flat rule. */
+.rule-fade {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-rule) 15%,
+    var(--color-rule) 85%,
+    transparent
+  );
+}
+
+/* ── Motion ──────────────────────────────────────────────────────────────── */
+
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -69,8 +130,31 @@ input[type="number"] {
   }
 }
 
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .animate-fade-up {
-  animation: fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-up 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.5s ease both;
+}
+
+.stagger-1 {
+  animation-delay: 0.06s;
+}
+.stagger-2 {
+  animation-delay: 0.12s;
+}
+.stagger-3 {
+  animation-delay: 0.18s;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -83,12 +167,19 @@ input[type="number"] {
   }
 }
 
-/* Obscures the sample-day rows behind the paywall without hiding that they
-   exist — the point is to prove the plan is real, not to tease. */
+/* Obscures the locked meal rows without hiding that they exist — the point is
+   to prove the plan is real, not to tease. */
 .blur-lock {
   filter: blur(5px);
   user-select: none;
   pointer-events: none;
+}
+
+/* Chat replies arrive as plain text; preserve the model's paragraph breaks
+   without letting a long unbroken string blow out the bubble. */
+.chat-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 @media print {

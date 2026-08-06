@@ -108,6 +108,130 @@ export function isValidWebhookSignature(
   return crypto.timingSafeEqual(a, b);
 }
 
+// ── Subscriptions ───────────────────────────────────────────────────────────
+
+/** Monthly coaching price in kobo. */
+export function subscriptionPriceKobo(): number {
+  const raw = Number(process.env.NEXT_PUBLIC_SUBSCRIPTION_KOBO ?? 150000);
+  return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 150000;
+}
+
+/**
+ * Finds the coaching plan on Paystack, creating it if it doesn't exist.
+ *
+ * Doing this on demand means there's no manual dashboard step to forget during
+ * setup, and no plan code to copy into an env var and mistype. The result is
+ * cached in module scope for the lifetime of the serverless instance.
+ */
+let cachedPlanCode: string | null = null;
+
+export async function ensureSubscriptionPlan(): Promise<string> {
+  if (process.env.PAYSTACK_PLAN_CODE) return process.env.PAYSTACK_PLAN_CODE;
+  if (cachedPlanCode) return cachedPlanCode;
+
+  const name = "Health Club Coaching (monthly)";
+  const amount = subscriptionPriceKobo();
+
+  const listRes = await fetch(`${BASE}/plan?perPage=100`, {
+    headers: { Authorization: `Bearer ${secretKey()}` },
+    cache: "no-store",
+  });
+  const list = (await listRes.json()) as {
+    status: boolean;
+    data?: { plan_code: string; name: string; amount: number; interval: string }[];
+  };
+
+  const existing = list.data?.find(
+    (p) => p.name === name && p.amount === amount && p.interval === "monthly"
+  );
+  if (existing) {
+    cachedPlanCode = existing.plan_code;
+    return existing.plan_code;
+  }
+
+  const createRes = await fetch(`${BASE}/plan`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${secretKey()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      name,
+      amount,
+      interval: "monthly",
+      currency: "NGN",
+      description: "Weekly check-ins, recalculated targets and an AI coach.",
+    }),
+  });
+  const created = (await createRes.json()) as {
+    status: boolean;
+    message: string;
+    data?: { plan_code: string };
+  };
+  if (!created.status || !created.data) {
+    throw new Error(`Paystack plan create failed: ${created.message}`);
+  }
+
+  cachedPlanCode = created.data.plan_code;
+  return created.data.plan_code;
+}
+
+/** Initialises a transaction that starts a recurring subscription. */
+export async function initializeSubscription(params: {
+  email: string;
+  reference: string;
+  callbackUrl: string;
+  planCode: string;
+  metadata?: Record<string, unknown>;
+}): Promise<InitResult> {
+  const res = await fetch(`${BASE}/transaction/initialize`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${secretKey()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email: params.email,
+      reference: params.reference,
+      callback_url: params.callbackUrl,
+      plan: params.planCode,
+      // Card only: bank transfer and USSD are one-off rails and can't carry a
+      // recurring mandate, so offering them here produces a subscription that
+      // silently never renews.
+      channels: ["card"],
+      metadata: params.metadata ?? {},
+    }),
+    cache: "no-store",
+  });
+
+  const json = (await res.json()) as {
+    status: boolean;
+    message: string;
+    data?: InitResult;
+  };
+  if (!json.status || !json.data) {
+    throw new Error(`Paystack subscription init failed: ${json.message}`);
+  }
+  return json.data;
+}
+
+export async function disableSubscription(
+  subscriptionCode: string,
+  emailToken: string
+): Promise<boolean> {
+  const res = await fetch(`${BASE}/subscription/disable`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${secretKey()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ code: subscriptionCode, token: emailToken }),
+  });
+  const json = (await res.json()) as { status: boolean; message: string };
+  if (!json.status) console.error("[paystack] disable failed:", json.message);
+  return json.status;
+}
+
 export function newReference(): string {
   return `hc_${Date.now().toString(36)}_${crypto
     .randomBytes(6)
