@@ -17,6 +17,22 @@ interface Stats {
   backend: string;
   urls: { configured: string | null; resolved: string; usingFallback: boolean };
   email: { hasApiKey: boolean; from: string | null; replyTo: string | null };
+  subscribers: {
+    total: number;
+    active: number;
+    pastDue: number;
+    cancelled: number;
+    planOnly: number;
+    missingSignIn: number;
+    list: {
+      email: string;
+      name: string;
+      status: string;
+      checkIns: number;
+      chatMessages: number;
+      periodEnd?: string;
+    }[];
+  };
   summary: {
     previews: number;
     paidOrders: number;
@@ -62,6 +78,8 @@ export default function AdminClient() {
     error?: string;
     hint?: string;
   } | null>(null);
+  const [backfilling, setBackfilling] = useState(false);
+  const [backfillResult, setBackfillResult] = useState<string | null>(null);
 
   const load = useCallback(async (pw: string) => {
     setLoading(true);
@@ -91,6 +109,28 @@ export default function AdminClient() {
       load(saved);
     }
   }, [load]);
+
+  async function backfill() {
+    setBackfilling(true);
+    setBackfillResult(null);
+    try {
+      const res = await fetch("/api/admin/backfill", {
+        method: "POST",
+        headers: { "x-admin-password": password },
+      });
+      const json = await res.json();
+      setBackfillResult(
+        json.ok
+          ? `Done — ${json.created} sign-in record${json.created === 1 ? "" : "s"} created from ${json.paidOrders} paid orders.`
+          : `Failed: ${json.error ?? "unknown error"}`
+      );
+      await load(password);
+    } catch {
+      setBackfillResult("Couldn't reach the server.");
+    } finally {
+      setBackfilling(false);
+    }
+  }
 
   async function sendTest() {
     setTesting(true);
@@ -247,6 +287,79 @@ export default function AdminClient() {
             </p>
           </div>
         )}
+
+        {/* Sign-in & coaching */}
+        <Panel title="Sign-in & coaching">
+          <div className="grid gap-3 text-sm sm:grid-cols-4">
+            {[
+              ["Can sign in", stats.subscribers?.total ?? 0],
+              ["Paying", stats.subscribers?.active ?? 0],
+              ["Plan only", stats.subscribers?.planOnly ?? 0],
+              ["Cancelled", stats.subscribers?.cancelled ?? 0],
+            ].map(([label, n]) => (
+              <div key={String(label)} className="rounded-xl bg-[var(--color-wash)] px-3 py-3 text-center">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+                  {label}
+                </p>
+                <p className="mt-1 text-lg font-bold text-[var(--color-green-dark)]">{n}</p>
+              </div>
+            ))}
+          </div>
+
+          {(stats.subscribers?.missingSignIn ?? 0) > 0 && (
+            <div className="mt-4 rounded-xl border-2 border-amber-300 bg-amber-50 px-4 py-3">
+              <p className="font-semibold text-amber-900">
+                {stats.subscribers.missingSignIn} customer
+                {stats.subscribers.missingSignIn > 1 ? "s" : ""} paid but can&apos;t sign in
+              </p>
+              <p className="mt-1 text-sm text-amber-800">
+                They bought before sign-in identities existed. Requesting a link
+                silently does nothing for them. Backfill fixes it — safe to run
+                repeatedly, and it never touches a paying subscriber.
+              </p>
+              <button
+                onClick={backfill}
+                disabled={backfilling}
+                className="mt-3 rounded-xl bg-[var(--color-green)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {backfilling ? <Spinner /> : "Backfill sign-in records"}
+              </button>
+            </div>
+          )}
+
+          {backfillResult && (
+            <p className="mt-3 rounded-xl bg-[var(--color-wash)] px-4 py-3 text-sm">
+              {backfillResult}
+            </p>
+          )}
+
+          {(stats.subscribers?.list?.length ?? 0) > 0 && (
+            <div className="-mx-5 mt-4 overflow-x-auto px-5">
+              <table className="w-full min-w-[560px] text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--color-rule)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
+                    <th className="pb-2 pr-3 font-semibold">Email</th>
+                    <th className="pb-2 pr-3 font-semibold">Status</th>
+                    <th className="pb-2 pr-3 font-semibold">Check-ins</th>
+                    <th className="pb-2 font-semibold">Messages</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-rule)]">
+                  {stats.subscribers.list.map((s) => (
+                    <tr key={s.email}>
+                      <td className="py-2 pr-3">{s.email}</td>
+                      <td className="py-2 pr-3">
+                        <StatusPill status={s.status === "none" ? "preview" : s.status} />
+                      </td>
+                      <td className="py-2 pr-3">{s.checkIns}</td>
+                      <td className="py-2">{s.chatMessages}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
 
         {/* Email diagnostics */}
         <Panel title="Email delivery">

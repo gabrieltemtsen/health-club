@@ -237,6 +237,19 @@ src/
     └── lessons.ts                   24 hand-written weekly lessons
 ```
 
+**Who can sign in.** Every plan buyer gets a subscriber record at fulfilment
+time with `status: "none"` — they can sign in and see their plan, but
+`hasCoachAccess()` is false so `/coach` redirects them to `/subscribe`. This
+matters: without it, a plan buyer requests a sign-in link, is told to check
+their email, and waits forever. If you have paid orders from before this
+existed, `/admin` detects it and offers a one-click backfill (or
+`POST /api/admin/backfill`). Safe to run repeatedly; it never downgrades a
+paying subscriber.
+
+Sign-in requests for unknown addresses are logged server-side even though the
+response stays vague — otherwise a customer who mistypes their email hits a dead
+end nobody can diagnose.
+
 **Auth** is two HMAC-SHA256 tokens — a 20-minute magic link and a 30-day session
 cookie — with the purpose included in the signed material, so a sign-in link can
 never be replayed as a session. No passwords are stored, and

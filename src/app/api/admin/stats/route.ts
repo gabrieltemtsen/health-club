@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { listOrders, readStats, storageBackend } from "@/lib/store";
+import {
+  listOrders,
+  listSubscribers,
+  readStats,
+  storageBackend,
+} from "@/lib/store";
 import { urlDiagnostics } from "@/lib/urls";
 
 export const runtime = "nodejs";
@@ -19,7 +24,11 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
 
-  const [orders, events] = await Promise.all([listOrders(1000), readStats()]);
+  const [orders, events, subscribers] = await Promise.all([
+    listOrders(1000),
+    readStats(),
+    listSubscribers(),
+  ]);
 
   const paid = orders.filter((o) => o.status === "paid" || o.status === "delivered");
   const revenueKobo = paid.reduce((s, o) => s + (o.amountKobo || 0), 0);
@@ -84,6 +93,31 @@ export async function GET(req: Request) {
         previews: orders.filter((o) => o.createdAt >= last30).length,
         paid: paid.filter((o) => (o.paidAt ?? "") >= last30).length,
       },
+    },
+    // Who can sign in, and who's actually paying for coaching. A paid order
+    // with no subscriber record means that customer cannot sign in at all.
+    subscribers: {
+      total: subscribers.length,
+      canSignIn: subscribers.length,
+      active: subscribers.filter((s) => s.status === "active").length,
+      pastDue: subscribers.filter((s) => s.status === "past_due").length,
+      cancelled: subscribers.filter((s) => s.status === "cancelled").length,
+      planOnly: subscribers.filter((s) => s.status === "none").length,
+      missingSignIn: Math.max(
+        0,
+        new Set(paid.map((o) => o.email.toLowerCase())).size -
+          new Set(subscribers.map((s) => s.email.toLowerCase())).size
+      ),
+      list: subscribers
+        .slice(0, 100)
+        .map((s) => ({
+          email: s.email,
+          name: s.name,
+          status: s.status,
+          checkIns: s.checkIns.length,
+          chatMessages: s.chat.length,
+          periodEnd: s.periodEnd,
+        })),
     },
     series,
     breakdowns: {

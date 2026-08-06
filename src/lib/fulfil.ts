@@ -5,11 +5,14 @@ import { renderPlanPdf } from "./pdf";
 import {
   getOrder,
   getOrderByReference,
+  getSubscriber,
   saveOrder,
+  saveSubscriber,
   trackEvent,
   updateOrder,
   type Order,
 } from "./store";
+import { newSubscriber } from "./subscriber";
 import { validateIntake } from "./validate";
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -69,6 +72,31 @@ export async function findOrRecoverOrder(
   return { order, recovered: true };
 }
 
+/**
+ * Creates or refreshes the subscriber record behind an order.
+ *
+ * Status stays "none" for a plain plan buyer — they can sign in and see their
+ * plan, but `hasCoachAccess()` is false so /coach sends them to /subscribe.
+ * Never downgrades an existing paying subscriber.
+ */
+export async function ensureSubscriberForOrder(order: Order): Promise<void> {
+  try {
+    const existing = await getSubscriber(order.email);
+    const sub = existing ?? newSubscriber(order.email, order.name);
+
+    sub.name = order.name || sub.name;
+    sub.planId = order.id;
+    sub.intake = order.intake;
+    // Preserve whatever billing state they already had.
+    sub.status = existing?.status ?? "none";
+
+    await saveSubscriber(sub);
+  } catch (err) {
+    // A failure here must not block delivery of a paid plan.
+    console.error("[fulfil] could not create subscriber for", order.email, err);
+  }
+}
+
 export async function fulfilOrder(
   orderId: string,
   meta: { channel?: string; amountKobo?: number } = {}
@@ -93,6 +121,12 @@ export async function fulfilOrder(
     amountKobo: meta.amountKobo ?? order.amountKobo,
   });
   await trackEvent("order_paid");
+
+  // Give every plan buyer a sign-in identity, with status "none" so they get no
+  // coach access. Without this, anyone who bought a plan but never subscribed
+  // requests a sign-in link, is told to check their email, and waits forever —
+  // an undiagnosable dead end, and the most confusing failure the app can have.
+  await ensureSubscriberForOrder(order);
 
   try {
     const pdf = await renderPlanPdf(plan);

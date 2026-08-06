@@ -39,6 +39,17 @@ export async function POST(req: Request) {
   }
 
   const known = await getSubscriber(email);
+
+  if (!known) {
+    // The response stays deliberately vague to avoid leaking who's a customer,
+    // but the log must not be — otherwise a legitimate user who mistypes their
+    // address hits a dead end nobody can diagnose.
+    console.warn(
+      `[auth] sign-in requested for unknown email: ${email} — no subscriber record. ` +
+        `If they bought a plan, run POST /api/admin/backfill.`
+    );
+  }
+
   if (known) {
     const link = `${appOrigin(req)}/api/auth/callback?token=${encodeURIComponent(
       createMagicToken(email)
