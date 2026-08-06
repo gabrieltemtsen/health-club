@@ -4,6 +4,7 @@ import { initializeTransaction } from "@/lib/paystack";
 import { applyPromo, basePriceKobo } from "@/lib/promo";
 import { clientIp, rateLimit } from "@/lib/ratelimit";
 import { getOrder, trackEvent, updateOrder } from "@/lib/store";
+import { appOrigin } from "@/lib/urls";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -69,7 +70,9 @@ export async function POST(req: Request) {
   }
 
   // ── Paid path ────────────────────────────────────────────────────────────
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
+  // Derived from the request, so a wrong NEXT_PUBLIC_APP_URL can never send a
+  // paying customer to someone else's localhost.
+  const appUrl = appOrigin(req);
 
   try {
     const init = await initializeTransaction({
@@ -82,6 +85,11 @@ export async function POST(req: Request) {
         name: order.name,
         goal: order.intake.goal,
         promoCode: promo.valid ? promo.code : undefined,
+        // The full intake rides along with the transaction. Paystack then acts
+        // as a second copy of everything needed to rebuild the plan, so a lost
+        // or wiped datastore degrades into a slow recovery rather than a
+        // customer who paid and got nothing.
+        intake: order.intake,
         custom_fields: [
           { display_name: "Plan", variable_name: "plan", value: `${order.intake.goal} plan` },
         ],

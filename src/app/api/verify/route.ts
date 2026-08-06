@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { fulfilOrder } from "@/lib/fulfil";
+import { findOrRecoverOrder, fulfilOrder } from "@/lib/fulfil";
 import { verifyTransaction } from "@/lib/paystack";
-import { getOrderByReference } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -19,7 +18,8 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Missing reference." }, { status: 400 });
   }
 
-  const order = await getOrderByReference(reference);
+  // Recovers the order from Paystack if our own store has lost it.
+  const { order } = await findOrRecoverOrder(reference);
   if (!order) {
     return NextResponse.json({ error: "Order not found." }, { status: 404 });
   }

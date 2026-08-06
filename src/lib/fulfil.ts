@@ -1,7 +1,16 @@
 import { buildPlan } from "./engine";
 import { sendPlanEmail } from "./email";
+import { verifyTransaction } from "./paystack";
 import { renderPlanPdf } from "./pdf";
-import { getOrder, trackEvent, updateOrder, type Order } from "./store";
+import {
+  getOrder,
+  getOrderByReference,
+  saveOrder,
+  trackEvent,
+  updateOrder,
+  type Order,
+} from "./store";
+import { validateIntake } from "./validate";
 
 // ────────────────────────────────────────────────────────────────────────────
 // Fulfilment: build the plan → render the PDF → email it.
@@ -10,6 +19,55 @@ import { getOrder, trackEvent, updateOrder, type Order } from "./store";
 // fallback), so it must be idempotent. An order that is already `delivered`
 // returns immediately rather than emailing the customer twice.
 // ────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Finds an order by Paystack reference, rebuilding it from the transaction's
+ * metadata if the datastore no longer has it.
+ *
+ * This exists because the failure it covers is the worst one the system can
+ * have: money taken, nothing delivered, and no way to reconstruct what the
+ * customer asked for. Storing the intake on the transaction means Paystack is
+ * effectively a backup, and a wiped store costs a slow lookup rather than a
+ * refund and an apology.
+ */
+export async function findOrRecoverOrder(
+  reference: string
+): Promise<{ order: Order | null; recovered: boolean }> {
+  const existing = await getOrderByReference(reference);
+  if (existing) return { order: existing, recovered: false };
+
+  const tx = await verifyTransaction(reference);
+  if (!tx || tx.status !== "success") return { order: null, recovered: false };
+
+  const meta = (tx.metadata ?? {}) as Record<string, unknown>;
+  const result = validateIntake(meta.intake);
+  if (!result.ok || !result.intake) {
+    console.error("[fulfil] cannot recover order — no usable intake", reference);
+    return { order: null, recovered: false };
+  }
+
+  const order: Order = {
+    // Reuse the original id where we have it, so any link already emailed or
+    // bookmarked by the customer keeps working.
+    id: typeof meta.orderId === "string" && meta.orderId ? meta.orderId : reference,
+    reference,
+    createdAt: tx.paid_at ?? new Date().toISOString(),
+    paidAt: tx.paid_at ?? new Date().toISOString(),
+    status: "paid",
+    email: result.intake.email,
+    name: result.intake.name,
+    phone: result.intake.phone,
+    amountKobo: tx.amount,
+    promoCode: typeof meta.promoCode === "string" ? meta.promoCode : undefined,
+    channel: tx.channel,
+    intake: result.intake,
+  };
+
+  await saveOrder(order);
+  await trackEvent("order_recovered");
+  console.warn("[fulfil] recovered lost order from Paystack metadata", reference);
+  return { order, recovered: true };
+}
 
 export async function fulfilOrder(
   orderId: string,

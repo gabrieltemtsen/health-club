@@ -59,9 +59,40 @@ EMAIL_FROM="Health Club <plans@yourdomain.com>"
 EMAIL_REPLY_TO=support@yourdomain.com
 ```
 
-Verify your sending domain at resend.com/domains first. Until you do, Resend only
-delivers to your own address — which is fine for testing. Free tier is 3,000
-emails/month.
+**Read this bit properly — it's where email silently breaks.**
+
+Resend will not send from a domain you haven't verified. If `EMAIL_FROM` points
+at a domain that isn't verified in your Resend account, every send fails and the
+customer sees "the email didn't go through".
+
+Two valid setups:
+
+| | `EMAIL_FROM` | Sends to |
+| --- | --- | --- |
+| **Testing** | `Health Club <onboarding@resend.dev>` | Only the address you registered with Resend |
+| **Live** | `Health Club <plans@yourdomain.com>` | Anyone — requires verifying the domain at resend.com/domains |
+
+Free tier is 3,000 emails/month.
+
+**Diagnosing a failure:** go to `/admin`. The Email delivery panel shows whether
+the API key is present and what address you're sending as, and there's a *Send
+test email* button that reports Resend's exact error plus what to do about it.
+Failed orders also show their specific error inline in the orders table.
+
+Nothing is lost when email fails — the order still records as paid, the customer
+keeps their plan link, and you can hit Resend once the cause is fixed.
+
+### 2b. Your domain
+
+```
+NEXT_PUBLIC_APP_URL=https://your-real-domain.com
+```
+
+Set this to your deployed URL, **not** `localhost`. Payment redirects no longer
+depend on it — the checkout derives the callback from the customer's own request
+host, so a wrong value can't strand a paying customer on `localhost:3000` — but
+links inside delivery emails still use it. The admin dashboard warns if it's
+missing or wrong.
 
 ### 3. Storage (required in production)
 
@@ -225,6 +256,10 @@ Already built in:
   as paid and the dashboard gives you a one-click resend.
 - **Idempotent fulfilment** — webhook and verify-fallback can both fire without
   double-emailing.
+- **Order recovery** — the full intake is stored on the Paystack transaction as
+  metadata, so if the datastore ever loses an order it can be rebuilt from the
+  payment alone. See `findOrRecoverOrder()` in `src/lib/fulfil.ts`. Money taken
+  with nothing delivered is the one failure worth engineering against twice.
 
 Obvious next moves, roughly in order of expected return:
 

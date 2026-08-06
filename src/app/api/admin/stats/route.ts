@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { listOrders, readStats, storageBackend } from "@/lib/store";
+import { urlDiagnostics } from "@/lib/urls";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,6 +55,13 @@ export async function GET(req: Request) {
 
   return NextResponse.json({
     backend: storageBackend,
+    urls: urlDiagnostics(),
+    // Config presence only — never the key itself.
+    email: {
+      hasApiKey: Boolean(process.env.RESEND_API_KEY),
+      from: process.env.EMAIL_FROM || null,
+      replyTo: process.env.EMAIL_REPLY_TO || null,
+    },
     summary: {
       previews: orders.length,
       paidOrders: paid.length,

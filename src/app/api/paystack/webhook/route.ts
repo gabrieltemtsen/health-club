@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { fulfilOrder } from "@/lib/fulfil";
+import { findOrRecoverOrder, fulfilOrder } from "@/lib/fulfil";
 import { isValidWebhookSignature } from "@/lib/paystack";
-import { getOrderByReference, trackEvent, updateOrder } from "@/lib/store";
+import { trackEvent, updateOrder } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ received: true });
   }
 
-  const order = await getOrderByReference(reference);
+  const { order } = await findOrRecoverOrder(reference);
   if (!order) {
     console.warn("[webhook] no order for reference", reference);
     // 200 anyway: retrying won't conjure an order, and a 500 here would have

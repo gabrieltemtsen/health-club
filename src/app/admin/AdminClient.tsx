@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Spinner, inputClass } from "@/components/ui";
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -15,6 +15,8 @@ import { Spinner, inputClass } from "@/components/ui";
 
 interface Stats {
   backend: string;
+  urls: { configured: string | null; resolved: string; usingFallback: boolean };
+  email: { hasApiKey: boolean; from: string | null; replyTo: string | null };
   summary: {
     previews: number;
     paidOrders: number;
@@ -53,6 +55,13 @@ export default function AdminClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [resending, setResending] = useState<string | null>(null);
+  const [testTo, setTestTo] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{
+    ok: boolean;
+    error?: string;
+    hint?: string;
+  } | null>(null);
 
   const load = useCallback(async (pw: string) => {
     setLoading(true);
@@ -82,6 +91,23 @@ export default function AdminClient() {
       load(saved);
     }
   }, [load]);
+
+  async function sendTest() {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const res = await fetch("/api/admin/test-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-password": password },
+        body: JSON.stringify({ to: testTo }),
+      });
+      setTestResult(await res.json());
+    } catch {
+      setTestResult({ ok: false, error: "Couldn't reach the server." });
+    } finally {
+      setTesting(false);
+    }
+  }
 
   async function resend(orderId: string) {
     setResending(orderId);
@@ -180,6 +206,34 @@ export default function AdminClient() {
           <Metric label="Average order" value={`₦${Math.round(s.averageOrderNaira).toLocaleString()}`} sub={`${s.today.paid} paid today`} />
         </div>
 
+        {stats.backend === "local-file" && (
+          <div className="rounded-xl border-2 border-red-300 bg-red-50 px-5 py-4">
+            <p className="font-semibold text-red-900">
+              Orders are being written to disk, not a database
+            </p>
+            <p className="mt-1 text-sm text-red-800">
+              On Vercel the filesystem is wiped between requests, so paid orders
+              will disappear. Set <code>UPSTASH_REDIS_REST_URL</code> and{" "}
+              <code>UPSTASH_REDIS_REST_TOKEN</code> and redeploy before taking any
+              more payments.
+            </p>
+          </div>
+        )}
+
+        {stats.urls?.usingFallback && (
+          <div className="rounded-xl border-2 border-amber-300 bg-amber-50 px-5 py-4">
+            <p className="font-semibold text-amber-900">
+              NEXT_PUBLIC_APP_URL isn&apos;t set correctly
+            </p>
+            <p className="mt-1 text-sm text-amber-800">
+              Configured as <code>{stats.urls.configured ?? "(not set)"}</code>;
+              falling back to <code>{stats.urls.resolved}</code>. Payment redirects
+              are safe either way — they follow the customer&apos;s own host — but
+              links inside emails use this value, so set it to your real domain.
+            </p>
+          </div>
+        )}
+
         {s.failedDeliveries > 0 && (
           <div className="rounded-xl border-2 border-amber-300 bg-amber-50 px-5 py-4">
             <p className="font-semibold text-amber-900">
@@ -187,11 +241,69 @@ export default function AdminClient() {
               emailed
             </p>
             <p className="mt-1 text-sm text-amber-800">
-              Find them in the table below and hit Resend. The customer can still open
-              their plan from the success page link.
+              The exact error is shown against each order below. Fix the cause, then hit
+              Resend. Customers can still open their plan from the success page link, so
+              nobody has lost anything.
             </p>
           </div>
         )}
+
+        {/* Email diagnostics */}
+        <Panel title="Email delivery">
+          <div className="grid gap-2 text-sm sm:grid-cols-3">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+                API key
+              </p>
+              <p className={stats.email?.hasApiKey ? "font-semibold text-[var(--color-green)]" : "font-semibold text-red-600"}>
+                {stats.email?.hasApiKey ? "Set" : "Missing"}
+              </p>
+            </div>
+            <div className="sm:col-span-2">
+              <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+                Sending as
+              </p>
+              <p className="font-mono text-xs">
+                {stats.email?.from ?? "(not set — defaults to onboarding@resend.dev)"}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <input
+              className={`${inputClass} max-w-xs py-2.5`}
+              placeholder="you@example.com"
+              value={testTo}
+              onChange={(e) => setTestTo(e.target.value)}
+              aria-label="Test email recipient"
+            />
+            <button
+              onClick={sendTest}
+              disabled={testing}
+              className="rounded-xl border-2 border-[var(--color-rule)] px-5 py-2.5 text-sm font-semibold hover:border-[var(--color-green)] disabled:opacity-50"
+            >
+              {testing ? <Spinner /> : "Send test email"}
+            </button>
+          </div>
+
+          {testResult && (
+            <div
+              className={`mt-3 rounded-xl px-4 py-3 text-sm ${
+                testResult.ok
+                  ? "bg-[var(--color-wash)] text-[var(--color-green-dark)]"
+                  : "bg-red-50 text-red-800"
+              }`}
+            >
+              <p className="font-semibold">
+                {testResult.ok ? "Sent. Check the inbox." : "Failed"}
+              </p>
+              {testResult.error && (
+                <p className="mt-1 break-words font-mono text-xs">{testResult.error}</p>
+              )}
+              {testResult.hint && <p className="mt-2">{testResult.hint}</p>}
+            </div>
+          )}
+        </Panel>
 
         {/* Funnel */}
         <Panel title="The funnel">
@@ -316,7 +428,8 @@ export default function AdminClient() {
               </thead>
               <tbody className="divide-y divide-[var(--color-rule)]">
                 {stats.orders.map((o) => (
-                  <tr key={o.id}>
+                  <Fragment key={o.id}>
+                  <tr>
                     <td className="py-2.5 pr-3 whitespace-nowrap text-[var(--color-muted)]">
                       {new Date(o.createdAt).toLocaleDateString("en-GB", {
                         day: "2-digit",
@@ -359,6 +472,16 @@ export default function AdminClient() {
                       )}
                     </td>
                   </tr>
+                  {o.emailError && (
+                    <tr>
+                      <td colSpan={7} className="pb-2.5">
+                        <p className="rounded-lg bg-red-50 px-3 py-2 font-mono text-[11px] leading-relaxed break-words text-red-800">
+                          {o.emailError}
+                        </p>
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

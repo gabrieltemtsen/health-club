@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import type { Plan } from "./engine/types";
+import { publicOrigin } from "./urls";
 
 // ────────────────────────────────────────────────────────────────────────────
 // Email delivery via Resend.
@@ -20,7 +21,9 @@ function brand() {
 }
 
 function appUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  // Refuses a localhost value in production, so a misconfigured env var can't
+  // email customers a link to a machine they can't reach.
+  return publicOrigin();
 }
 
 export async function sendPlanEmail(plan: Plan, pdf: Buffer) {
