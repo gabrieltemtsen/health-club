@@ -12,7 +12,7 @@
     "test:engine": "tsx scripts/test-engine.ts"
   },
   "dependencies": {
-    "next": "15.1.6",
+    "next": "15.1.11",
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "pdfkit": "^0.15.1",
