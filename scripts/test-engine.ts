@@ -720,5 +720,102 @@ console.log("\nCalendar export");
   check("survives junk input", junk.workoutHour === DEFAULT_CALENDAR_OPTIONS.workoutHour && junk.weeks === DEFAULT_CALENDAR_OPTIONS.weeks);
 }
 
+console.log("\nStructured data (JSON-LD)");
+{
+  process.env.NEXT_PUBLIC_APP_URL ||= "https://healthclub6.xyz";
+  const {
+    graph, jsonLd, organisationSchema, websiteSchema,
+    productSchema, faqSchema, howToSchema,
+  } = await import("../src/lib/schema");
+
+  const faqs = [
+    { q: "Why ₦1,500?", a: "There isn't a catch — one payment, one PDF." },
+    { q: "Do I need an account?", a: "Not for the plan." },
+  ];
+  const g = graph(
+    organisationSchema(), websiteSchema(),
+    productSchema(1500, 1500), howToSchema(), faqSchema(faqs)
+  );
+  const serialised = jsonLd(g);
+
+  // Must survive a round-trip — malformed JSON-LD is silently ignored by Google.
+  let parsed: Record<string, unknown> | null = null;
+  try {
+    parsed = JSON.parse(serialised.replace(/\\u003c/g, "<"));
+  } catch {
+    /* handled by the check below */
+  }
+  check("serialises to valid JSON", parsed !== null);
+  check("declares the schema.org context", parsed?.["@context"] === "https://schema.org");
+
+  const nodes = (parsed?.["@graph"] ?? []) as Record<string, unknown>[];
+  check("uses an @graph of linked nodes", Array.isArray(nodes) && nodes.length === 5);
+
+  const types = nodes.map((n) => n["@type"]);
+  for (const t of ["Organization", "WebSite", "Product", "HowTo", "FAQPage"]) {
+    check(`includes ${t}`, types.includes(t));
+  }
+
+  // A `</script>` in any string would close the tag early and break the page.
+  check("escapes angle brackets for safe embedding", !serialised.includes("<"));
+
+  const product = nodes.find((n) => n["@type"] === "Product") as
+    | { offers?: { price?: string; priceCurrency?: string }[] }
+    | undefined;
+  check("product has two offers", product?.offers?.length === 2);
+  check("prices are in naira", product?.offers?.every((o) => o.priceCurrency === "NGN") === true);
+  check(
+    "prices are formatted as decimal strings",
+    product?.offers?.every((o) => /^\d+\.\d{2}$/.test(String(o.price))) === true,
+    JSON.stringify(product?.offers?.map((o) => o.price))
+  );
+  // Inventing ratings to win stars in search results is both a lie and a penalty.
+  check(
+    "claims no reviews or ratings",
+    !serialised.includes("aggregateRating") && !serialised.includes("reviewCount")
+  );
+
+  const faqNode = nodes.find((n) => n["@type"] === "FAQPage") as
+    | { mainEntity?: { name?: string; acceptedAnswer?: { text?: string } }[] }
+    | undefined;
+  check("FAQ node carries every question", faqNode?.mainEntity?.length === faqs.length);
+  check(
+    "FAQ answers match the visible copy exactly",
+    faqNode?.mainEntity?.every((e, i) => e.acceptedAnswer?.text === faqs[i].a) === true
+  );
+
+  // Absolute URLs: relative ones are invalid in JSON-LD.
+  const urls = [...serialised.matchAll(/"url":"([^"]+)"/g)].map((m) => m[1]);
+  check(
+    "all URLs are absolute",
+    urls.length > 0 && urls.every((u) => u.startsWith("http")),
+    urls.find((u) => !u.startsWith("http"))
+  );
+}
+
+console.log("\nSitemap and robots");
+{
+  const robots = (await import("../src/app/robots")).default();
+  const sitemap = (await import("../src/app/sitemap")).default();
+
+  const rules = Array.isArray(robots.rules) ? robots.rules[0] : robots.rules;
+  const disallow = ([] as string[]).concat(rules?.disallow ?? []);
+
+  // Anything gated must be excluded — a crawled plan URL exposes a customer.
+  for (const path of ["/api/", "/admin", "/coach", "/plan/", "/success"]) {
+    check(`robots disallows ${path}`, disallow.includes(path));
+  }
+  check("robots points at the sitemap", String(robots.sitemap).endsWith("/sitemap.xml"));
+
+  check("sitemap lists the homepage", sitemap.some((e) => /^https?:\/\/[^/]+\/?$/.test(e.url)));
+  check("sitemap lists the food page", sitemap.some((e) => e.url.includes("nigerian-food-calories")));
+  check("sitemap URLs are absolute", sitemap.every((e) => e.url.startsWith("http")));
+  // Listing a disallowed URL wastes crawl budget being told no.
+  check(
+    "sitemap lists nothing that robots blocks",
+    sitemap.every((e) => !disallow.some((d) => d !== "/" && new URL(e.url).pathname.startsWith(d)))
+  );
+}
+
 console.log(`\n${pass} passed, ${fail} failed\n`);
 process.exit(fail > 0 ? 1 : 0);

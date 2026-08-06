@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 import SignInClient from "./SignInClient";
 
-export const metadata = { title: "Sign in", robots: { index: false } };
+export const metadata = {
+  title: "Sign in",
+  robots: { index: false, follow: false },
+};
 
 export default function SignInPage() {
   return (

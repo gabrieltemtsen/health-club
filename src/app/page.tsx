@@ -1,16 +1,72 @@
 import Flow from "@/components/Flow";
 import { basePriceKobo, formatNaira } from "@/lib/promo";
+import {
+  faqSchema,
+  graph,
+  howToSchema,
+  jsonLd,
+  organisationSchema,
+  productSchema,
+  websiteSchema,
+} from "@/lib/schema";
 
 const brand = process.env.NEXT_PUBLIC_BRAND_NAME || "Health Club";
 
+/**
+ * Single source for the FAQ: rendered on the page and fed to the FAQPage
+ * schema. Keeping them in one array is what stops the structured data drifting
+ * out of sync with the visible copy — which Google treats as spam.
+ */
+function faqs(price: string) {
+  return [
+    {
+      q: `Why ${price}? What's the catch?`,
+      a: `There isn't one. A one-time payment for one PDF — no subscription, no stored card, no upsell email in a week. A dietitian consultation in Lagos runs ₦15,000–₦50,000; this is a fraction of that because it's automated, and we're upfront that it's automated.`,
+    },
+    {
+      q: "Do I have to create an account?",
+      a: "Not for the plan. You answer the questions, pay, and the PDF lands in your inbox. If you add coaching later you sign in with a link we email you — still no password.",
+    },
+    {
+      q: "What if the plan doesn't fit my life?",
+      a: "Every meal in the week is built to the same calorie target, so days are interchangeable, and any protein swaps for any other protein. The structure is what matters. If it's genuinely unusable, reply to the delivery email — a real person reads those.",
+    },
+    {
+      q: "Is this safe if I have a health condition?",
+      a: "We ask about pregnancy, breastfeeding, diabetes, blood pressure, ulcers, thyroid conditions and disordered eating, and the plan changes based on your answers — sometimes by declining to sell you one. But we're not your doctor and can't be. If you manage a condition, show the plan to the person who does.",
+    },
+    {
+      q: "How does the AI coach work?",
+      a: "It's given your plan, your targets and your check-in history, so its answers are specific to you rather than generic. It's kept deliberately in scope: food, training and your plan. It won't diagnose anything, won't discuss medication, and won't help you eat below the floors in your plan.",
+    },
+    {
+      q: "How do I pay?",
+      a: "Paystack — card, bank transfer, USSD or mobile money for the plan. Coaching needs a card, because recurring billing can't run on a one-off transfer. Your card details never touch our servers.",
+    },
+  ];
+}
+
 export default function Home() {
-  const price = formatNaira(basePriceKobo());
-  const monthly = formatNaira(
-    Number(process.env.NEXT_PUBLIC_SUBSCRIPTION_KOBO ?? 150000)
+  const priceKobo = basePriceKobo();
+  const monthlyKobo = Number(process.env.NEXT_PUBLIC_SUBSCRIPTION_KOBO ?? 150000);
+  const price = formatNaira(priceKobo);
+  const monthly = formatNaira(monthlyKobo);
+  const faqList = faqs(price);
+
+  const schema = graph(
+    organisationSchema(),
+    websiteSchema(),
+    productSchema(priceKobo / 100, monthlyKobo / 100),
+    howToSchema(),
+    faqSchema(faqList)
   );
 
   return (
     <main className="min-h-screen bg-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd(schema) }}
+      />
       {/* ── Nav ──────────────────────────────────────────────────────────── */}
       <header className="sticky top-0 z-20 border-b border-[var(--color-rule)]/70 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
@@ -300,32 +356,7 @@ export default function Home() {
           <h2 className="text-[26px] font-bold sm:text-[34px]">Before you buy</h2>
 
           <div className="mt-8 space-y-3">
-            {[
-              {
-                q: `Why ${price}? What's the catch?`,
-                a: `There isn't one. A one-time payment for one PDF — no subscription, no stored card, no upsell email in a week. A dietitian consultation in Lagos runs ₦15,000–₦50,000; this is a fraction of that because it's automated, and we're upfront that it's automated.`,
-              },
-              {
-                q: "Do I have to create an account?",
-                a: "Not for the plan. You answer the questions, pay, and the PDF lands in your inbox. If you add coaching later you sign in with a link we email you — still no password.",
-              },
-              {
-                q: "What if the plan doesn't fit my life?",
-                a: "Every meal in the week is built to the same calorie target, so days are interchangeable, and any protein swaps for any other protein. The structure is what matters. If it's genuinely unusable, reply to the delivery email — a real person reads those.",
-              },
-              {
-                q: "Is this safe if I have a health condition?",
-                a: "We ask about pregnancy, breastfeeding, diabetes, blood pressure, ulcers, thyroid conditions and disordered eating, and the plan changes based on your answers — sometimes by declining to sell you one. But we're not your doctor and can't be. If you manage a condition, show the plan to the person who does.",
-              },
-              {
-                q: "How does the AI coach work?",
-                a: "It's given your plan, your targets and your check-in history, so its answers are specific to you rather than generic. It's kept deliberately in scope: food, training and your plan. It won't diagnose anything, won't discuss medication, and won't help you eat below the floors in your plan.",
-              },
-              {
-                q: "How do I pay?",
-                a: "Paystack — card, bank transfer, USSD or mobile money for the plan. Coaching needs a card, because recurring billing can't run on a one-off transfer. Your card details never touch our servers.",
-              },
-            ].map((item) => (
+            {faqList.map((item) => (
               <details
                 key={item.q}
                 className="group rounded-2xl border border-[var(--color-rule)] bg-white px-6 py-4 transition-colors open:border-[var(--color-green-light)] open:bg-[var(--color-cream)]"
@@ -373,9 +404,17 @@ export default function Home() {
                 {brand}
               </span>
             </div>
-            <div className="flex gap-8 text-sm">
+            <div className="flex flex-wrap gap-6 text-sm sm:gap-8">
               <a href="#start" className="text-[var(--color-muted)] hover:text-[var(--color-ink)]">
                 Get a plan
+              </a>
+              {/* Internal link to the indexable content page — this is how the
+                  crawler finds it and how readers convert into the funnel. */}
+              <a
+                href="/nigerian-food-calories"
+                className="text-[var(--color-muted)] hover:text-[var(--color-ink)]"
+              >
+                Calories in Nigerian food
               </a>
               <a href="/signin" className="text-[var(--color-muted)] hover:text-[var(--color-ink)]">
                 Sign in

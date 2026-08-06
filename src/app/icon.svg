@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Brand mark: the same leaf used in the site header, on the brand green.
+       SVG so it stays crisp at every favicon size without shipping four PNGs. -->
+  <rect width="64" height="64" rx="14" fill="#0E7A4F"/>
+  <path
+    d="M14 38c10.24 0 16-5.12 19.2-10.88C37.84 20.48 42.32 14 53 14c0 19.2-10.88 38.4-25.6 38.4C18.4 52.4 14 46 14 38Z"
+    fill="#ffffff"/>
+</svg>

@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 import SuccessClient from "./SuccessClient";
 
-export const metadata = { title: "Payment complete", robots: { index: false } };
+export const metadata = {
+  title: "Payment complete",
+  robots: { index: false, follow: false },
+};
 
 export default function SuccessPage() {
   return (

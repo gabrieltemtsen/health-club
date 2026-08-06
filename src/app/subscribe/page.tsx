@@ -2,7 +2,10 @@ import { Suspense } from "react";
 import { formatNaira } from "@/lib/promo";
 import SubscribeClient from "./SubscribeClient";
 
-export const metadata = { title: "Coaching", robots: { index: false } };
+export const metadata = {
+  title: "Coaching",
+  robots: { index: false, follow: false },
+};
 
 export default function SubscribePage() {
   const price = formatNaira(

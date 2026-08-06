@@ -5,7 +5,10 @@ import { getOrder, getSubscriber } from "@/lib/store";
 import { hasCoachAccess, summariseProgress } from "@/lib/subscriber";
 import CoachClient from "./CoachClient";
 
-export const metadata = { title: "Your coach", robots: { index: false } };
+export const metadata = {
+  title: "Your coach",
+  robots: { index: false, follow: false },
+};
 export const dynamic = "force-dynamic";
 
 export default async function CoachPage() {
