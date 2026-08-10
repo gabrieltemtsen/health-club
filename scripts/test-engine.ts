@@ -284,9 +284,78 @@ console.log("\nPreview leaks the numbers but not the food");
 {
   const preview = buildPreview(base);
   check("preview has real targets", preview.targets.kcal > 0);
-  const serialised = JSON.stringify(preview).toLowerCase();
-  check("preview does not contain specific foods", !/jollof|egusi|amala|pounded yam/.test(serialised));
   check("preview shows slot summaries", preview.sampleDay.length >= 2);
+
+  // The leak surface is `sampleDay` — it's the only part derived from their
+  // generated week. Static marketing copy may name foods as examples; what
+  // must never appear is *their* actual meals or portions.
+  const slots = JSON.stringify(preview.sampleDay).toLowerCase();
+  check(
+    "sample day reveals no foods",
+    !/jollof|egusi|amala|pounded yam|titus|eba|beans|rice|chicken/.test(slots),
+    slots.slice(0, 120)
+  );
+  check(
+    "sample day reveals no portions",
+    !/\bcup\b|\bwrap\b|\bgram|\bg\)|slice|tin\b/.test(slots)
+  );
+  check(
+    "sample day gives only slot, calories and protein",
+    preview.sampleDay.every((s) => /^\d+ kcal · \d+ g protein$/.test(s.summary))
+  );
+
+  // The blurb is the same for everyone with the same goal, so it can't be
+  // reverse-engineered into their plan.
+  const other = buildPreview({
+    ...base,
+    email: "someone-else@example.com",
+    weightKg: 71,
+    heightCm: 165,
+    dietStyle: "vegan",
+    budget: "low",
+  });
+  check("summary is static, not personalised food", other.summary === preview.summary);
+
+  // But the numbers must genuinely differ per person.
+  check("targets differ between two different people", other.targets.kcal !== preview.targets.kcal);
+}
+
+console.log("\nResults are explained, not just printed");
+{
+  const preview = buildPreview(base);
+
+  check("BMI has a drawable position", preview.bmi.position >= 0 && preview.bmi.position <= 100);
+  check("BMI position tracks the value", buildPreview({ ...base, weightKg: 62 }).bmi.position < preview.bmi.position);
+  check("BMI has a plain-language line", preview.bmi.plain.length > 20);
+  check("BMI avoids jargon in the plain line", !/BMI|kg\/m/.test(preview.bmi.plain));
+  check("BMI has a 'what is this' explainer", preview.bmi.whatIsIt.includes("weight compared to your height"));
+
+  check("energy shows burn and intake", preview.energy.burns > 0 && preview.energy.eats > 0);
+  check("a loss goal reads as a deficit", preview.energy.direction === "deficit");
+  check("energy bar widths are percentages", preview.energy.burnsWidth <= 100 && preview.energy.eatsWidth <= 100);
+  check("the larger bar is full width", Math.max(preview.energy.burnsWidth, preview.energy.eatsWidth) === 100);
+
+  const gainer = buildPreview({ ...base, goal: "gain", targetWeightKg: 105 });
+  check("a gain goal reads as a surplus", gainer.energy.direction === "surplus");
+  check("surplus eats more than it burns", gainer.energy.eats > gainer.energy.burns);
+
+  const holder = buildPreview({ ...base, goal: "maintain", targetWeightKg: undefined });
+  check("maintaining reads as matched", holder.energy.direction === "maintain");
+
+  check("timeline exists for a loss goal", preview.timeline !== null);
+  if (preview.timeline) {
+    check("timeline counts down to the target weight", preview.timeline.toKg < preview.timeline.fromKg);
+    check("timeline has a real date", /\d{4}/.test(preview.timeline.targetDate));
+    check("timeline rate is plausible", preview.timeline.perWeek > 0 && preview.timeline.perWeek <= 1);
+  }
+  check("no timeline when maintaining", holder.timeline === null);
+
+  const pct = preview.plate.proteinPct + preview.plate.carbsPct + preview.plate.fatPct;
+  check("macro shares add up to ~100%", Math.abs(pct - 100) <= 2, `${pct}%`);
+
+  // The whole point of the rewrite: short.
+  check("headline is one short line", preview.headline.length <= 70, `${preview.headline.length} chars`);
+  check("summary is short", preview.summary.length <= 160, `${preview.summary.length} chars`);
 }
 
 console.log("\nPDF renders");

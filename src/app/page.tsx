@@ -22,27 +22,27 @@ function faqs(price: string) {
   return [
     {
       q: `Why ${price}? What's the catch?`,
-      a: `There isn't one. A one-time payment for one PDF — no subscription, no stored card, no upsell email in a week. A dietitian consultation in Lagos runs ₦15,000–₦50,000; this is a fraction of that because it's automated, and we're upfront that it's automated.`,
+      a: `One payment, one PDF. No subscription, no saved card. A dietitian in Lagos charges ₦15,000–₦50,000 — this is cheap because it's automated, and we say so.`,
     },
     {
       q: "Do I have to create an account?",
-      a: "Not for the plan. You answer the questions, pay, and the PDF lands in your inbox. If you add coaching later you sign in with a link we email you — still no password.",
+      a: "No. Answer the questions, pay, and the PDF lands in your inbox. Coaching later uses an emailed link — still no password.",
     },
     {
       q: "What if the plan doesn't fit my life?",
-      a: "Every meal in the week is built to the same calorie target, so days are interchangeable, and any protein swaps for any other protein. The structure is what matters. If it's genuinely unusable, message me on Telegram (@${telegramHandle()}) or reply to the delivery email — a real person reads both.",
+      a: `Swap any day for any other day — they all hit the same target. Any protein swaps for any other protein. If it still doesn't work, message me on Telegram (@${telegramHandle()}) and I'll sort it.`,
     },
     {
       q: "Is this safe if I have a health condition?",
-      a: "We ask about pregnancy, breastfeeding, diabetes, blood pressure, ulcers, thyroid conditions and disordered eating, and the plan changes based on your answers — sometimes by declining to sell you one. But we're not your doctor and can't be. If you manage a condition, show the plan to the person who does.",
+      a: "We ask about pregnancy, diabetes, blood pressure, ulcers, thyroid and disordered eating, and adjust the plan — sometimes by refusing to sell you one. But we're not your doctor. If you manage a condition, show the plan to whoever does.",
     },
     {
       q: "How does the AI coach work?",
-      a: "It's given your plan, your targets and your check-in history, so its answers are specific to you rather than generic. It's kept deliberately in scope: food, training and your plan. It won't diagnose anything, won't discuss medication, and won't help you eat below the floors in your plan.",
+      a: "It knows your plan, targets and check-ins, so answers are about you. It stays on food and training — it won't diagnose anything or discuss medication.",
     },
     {
       q: "How do I pay?",
-      a: "Paystack — card, bank transfer, USSD or mobile money for the plan. Coaching needs a card, because recurring billing can't run on a one-off transfer. Your card details never touch our servers.",
+      a: "Paystack — card, transfer, USSD or mobile money. Coaching needs a card, since recurring billing can't run on a transfer. Your card never touches our servers.",
     },
   ];
 }
@@ -118,9 +118,8 @@ export default function Home() {
               </h1>
 
               <p className="mt-6 max-w-lg text-[17px] leading-relaxed text-[#bfded0] sm:text-[18px]">
-                Nine questions. Your real calorie number, free. Then a full meal plan,
-                training plan and fasting schedule built from food you can buy at Mile
-                12 — not almond flour and quinoa.
+                Answer 9 questions. See your calorie number free. No almond flour,
+                no quinoa — just the food you already eat, measured properly.
               </p>
 
               <div className="mt-9 flex flex-wrap items-center gap-3">
@@ -162,8 +161,7 @@ export default function Home() {
               Start with your numbers
             </h2>
             <p className="mt-3 text-[var(--color-muted)]">
-              Nine questions, about two minutes. Your results are free — no card, no
-              account.
+              2 minutes. No card, no account.
             </p>
           </div>
           <Flow price={price} />
@@ -181,8 +179,7 @@ export default function Home() {
               Fourteen pages, written for you
             </h2>
             <p className="mt-4 text-[17px] leading-relaxed text-[var(--color-muted)]">
-              Not a template with your name at the top. Every portion is sized to your
-              calorie target, every exercise to the equipment you actually have.
+              Built for your numbers — not a template with your name pasted on top.
             </p>
           </div>
 
@@ -191,32 +188,32 @@ export default function Home() {
               {
                 n: "01",
                 title: "A 7-day meal plan",
-                body: "Every meal, every portion, in cups and wraps and grams. Jollof, beans, amala, efo riro — sized to your target instead of banned from it.",
+                body: "Jollof, beans, amala, efo riro — with the portion sizes written down.",
               },
               {
                 n: "02",
                 title: "A 4-week workout plan",
-                body: "Written for a full gym or a bedroom floor. Real progressive overload, so week four is genuinely harder than week one.",
+                body: "For a full gym or a bedroom floor. Gets harder each week, on purpose.",
               },
               {
                 n: "03",
                 title: "A fasting schedule",
-                body: "16:8, 5:2, or a gentle ramp from 12:12. And if fasting is a bad idea for you, we say so and leave it out.",
+                body: "16:8, 5:2, or an easy start at 12:12 — whichever suits you.",
               },
               {
                 n: "04",
                 title: "A market list",
-                body: "One trip, one week, organised by section. Most meal plans die on a Wednesday because nothing was bought on Sunday.",
+                body: "One trip, one week, sorted by market section.",
               },
               {
                 n: "05",
                 title: "A progress tracker",
-                body: "The five things worth measuring and a four-week log. The scale alone will lie to you for weeks at a time.",
+                body: "What to measure, and why the scale alone will mislead you.",
               },
               {
                 n: "06",
                 title: "Straight answers",
-                body: "What to do about owambe. Why the scale stalls. Whether supplements are worth it. The things you'd otherwise google badly.",
+                body: "Owambe. Plateaus. Supplements. The questions you'd google badly.",
               },
             ].map((f) => (
               <div
@@ -249,9 +246,8 @@ export default function Home() {
                   A PDF can&apos;t answer you at 8pm.
                 </h2>
                 <p className="mt-4 text-[16px] leading-relaxed text-[#bfded0]">
-                  Add coaching and you get an AI that knows your plan, your numbers and
-                  your check-ins — plus targets that get recalculated as your body
-                  changes, and fresh food every week.
+                  An AI coach that knows your plan and your numbers. Targets that
+                  update as your body changes. New food every week.
                 </p>
                 <ul className="mt-6 space-y-3">
                   {[
@@ -269,8 +265,7 @@ export default function Home() {
                   ))}
                 </ul>
                 <p className="mt-6 text-sm text-[#9fc7b4]">
-                  Offered after you get your plan — you never pay for coaching without
-                  a plan for it to coach on.
+                  Offered after you get your plan, never before.
                 </p>
               </div>
 
@@ -294,10 +289,10 @@ export default function Home() {
               </p>
               <ul className="space-y-3 text-[15px] leading-relaxed text-[var(--color-ink-soft)]">
                 {[
-                  "A calorie and protein target from the Mifflin-St Jeor equation",
-                  "Meals built from published Nigerian food composition data",
-                  "Training that follows standard progressive-overload principles",
-                  "A fasting protocol matched to your experience and health",
+                  "Calorie and protein targets from a published equation",
+                  "Meals from real Nigerian food composition data",
+                  "Training built on progressive overload",
+                  "Fasting matched to your experience and health",
                 ].map((t) => (
                   <li key={t} className="flex gap-2.5">
                     <span className="mt-0.5 text-[var(--color-green)]">
@@ -315,10 +310,10 @@ export default function Home() {
               </p>
               <ul className="space-y-3 text-[15px] leading-relaxed text-[var(--color-ink-soft)]">
                 {[
-                  "Medical advice, or a substitute for a doctor who knows you",
-                  "A detox, a cleanse, or a tea that melts fat",
-                  "A promise of a fixed result — nobody honest can give you that",
-                  "Fast. Nothing here works in two weeks, and we won't pretend otherwise.",
+                  "Medical advice, or a replacement for your doctor",
+                  "A detox, a cleanse, or a fat-melting tea",
+                  "A guaranteed result — nobody honest promises that",
+                  "Fast. Nothing here works in two weeks.",
                 ].map((t) => (
                   <li key={t} className="flex gap-2.5">
                     <span className="mt-0.5 text-[var(--color-amber)]">·</span>
@@ -331,20 +326,17 @@ export default function Home() {
 
           <div className="mt-5 rounded-2xl border-l-4 border-[var(--color-green)] bg-white px-6 py-5">
             <p className="text-[15px] leading-relaxed text-[var(--color-ink-soft)]">
-              <strong>On fasting specifically:</strong> the research is clear that 16:8,
-              5:2 and alternate-day fasting all produce real weight loss — and roughly
-              the same amount as simply eating fewer calories. Fasting works because it
-              makes eating less easier to do, not because the clock does something
-              magic. Your plan treats it that way.
+              <strong>On fasting:</strong> 16:8, 5:2 and alternate-day fasting all work
+              — but only about as well as just eating less. Fasting helps because it
+              makes eating less easier, not because the clock is magic.
             </p>
           </div>
 
           <div className="mt-5 rounded-2xl border-l-4 border-[var(--color-amber)] bg-[var(--color-amber-soft)] px-6 py-5">
             <p className="text-[15px] leading-relaxed text-[var(--color-ink-soft)]">
-              <strong>And we do turn people away.</strong> If your BMI is already below
-              the healthy range and you ask for a weight-loss plan, we decline and point
-              you to a doctor. If you&apos;re pregnant, breastfeeding, under 18, or have
-              a history of disordered eating, fasting is removed from your plan entirely.
+              <strong>And we do turn people away.</strong> Already underweight and
+              asking to lose more? We decline and point you to a doctor. Pregnant,
+              under 18, or a history of disordered eating? Fasting comes out entirely.
               We&apos;d rather lose the sale.
             </p>
           </div>
@@ -382,8 +374,7 @@ export default function Home() {
               Your numbers are free. Start there.
             </h3>
             <p className="mx-auto mt-3 max-w-md text-[15px] text-[#bfded0]">
-              Two minutes, nine questions, no card. Decide about the plan after you see
-              them.
+              Two minutes, no card. Decide after you see them.
             </p>
             <a
               href="#start"

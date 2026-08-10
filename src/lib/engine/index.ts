@@ -1,3 +1,14 @@
+import {
+  explainBmi,
+  explainEnergy,
+  explainPlate,
+  explainTimeline,
+  headline,
+  type BmiExplained,
+  type EnergyExplained,
+  type PlateExplained,
+  type TimelineExplained,
+} from "./explain";
 import { generateFasting } from "./fasting";
 import { buildGroceryList, generateWeek } from "./meals";
 import { computeMetrics, computeTargets } from "./nutrition";
@@ -5,17 +16,31 @@ import { generateWorkout } from "./workouts";
 import type { BodyMetrics, DayPlan, Intake, Macros, Plan } from "./types";
 
 export * from "./types";
+export * from "./explain";
 export { computeMetrics, computeTargets } from "./nutrition";
 
-/** The free teaser we show before the paywall. */
+/**
+ * The free teaser shown before the paywall.
+ *
+ * Everything here is designed to be *drawn* rather than read. Real users found
+ * the old prose-heavy version hard going and didn't know what BMI meant, so
+ * each figure now arrives with a position on a scale and one plain sentence.
+ */
 export interface Preview {
   metrics: BodyMetrics;
   targets: Macros;
   headline: string;
-  strategy: string;
+  /** One short line, not a paragraph. */
+  summary: string;
+  bmi: BmiExplained;
+  energy: EnergyExplained;
+  timeline: TimelineExplained | null;
+  plate: PlateExplained;
   sampleDay: { slot: string; summary: string }[];
   fastingProtocol: string;
+  fastingWindow: string;
   workoutSplit: string;
+  trainingDays: number;
 }
 
 export function buildPreview(intake: Intake): Preview {
@@ -30,17 +55,34 @@ export function buildPreview(intake: Intake): Preview {
   return {
     metrics,
     targets,
-    headline: headlineFor(intake, metrics, targets),
-    strategy: strategyFor(intake, metrics, targets),
+    headline: headline(intake, targets, metrics),
+    summary: summaryFor(intake, metrics, targets),
+    bmi: explainBmi(metrics, intake),
+    energy: explainEnergy(metrics, targets, intake),
+    timeline: explainTimeline(metrics, intake),
+    plate: explainPlate(targets),
     // Deliberately blurred detail: slot names and calories, not the actual
     // foods or portions. Enough to prove the plan is real, not enough to use.
     sampleDay: day.meals.map((m) => ({
-      slot: `${m.slot} · ${m.time}`,
-      summary: `${m.items.length} items · ${m.kcal} kcal · ${m.proteinG} g protein`,
+      slot: m.slot,
+      summary: `${m.kcal} kcal · ${m.proteinG} g protein`,
     })),
     fastingProtocol: fasting.protocol,
-    workoutSplit: `${workout.split} · ${workout.daysPerWeek} days a week`,
+    fastingWindow: fasting.window,
+    workoutSplit: workout.split,
+    trainingDays: workout.daysPerWeek,
   };
+}
+
+/** Two short sentences maximum. The visuals carry the explaining. */
+function summaryFor(intake: Intake, m: BodyMetrics, t: Macros): string {
+  if (intake.goal === "lose") {
+    return `No food is banned and nothing is imported — your plan is built from jollof, beans, eba and efo riro, just measured properly.`;
+  }
+  if (intake.goal === "gain") {
+    return `Built from Nigerian food you already eat, in the amounts that actually add size.`;
+  }
+  return `Built from Nigerian food you already eat, at the amount that holds your weight steady.`;
 }
 
 export function buildPlan(intake: Intake, id: string): Plan {
@@ -71,20 +113,6 @@ export function buildPlan(intake: Intake, id: string): Plan {
 
 // ── Narrative copy ──────────────────────────────────────────────────────────
 
-function headlineFor(intake: Intake, m: BodyMetrics, t: Macros) {
-  const first = intake.name.split(" ")[0] || "there";
-  if (intake.goal === "lose") {
-    const kg = Math.abs(m.weightToChangeKg);
-    if (m.estimatedWeeks) {
-      return `${first}, ${t.kcal} kcal a day puts ${kg} kg behind you in about ${m.estimatedWeeks} weeks.`;
-    }
-    return `${first}, ${t.kcal} kcal a day is your fat-loss number.`;
-  }
-  if (intake.goal === "gain") {
-    return `${first}, ${t.kcal} kcal and ${t.proteinG} g of protein a day is what building takes.`;
-  }
-  return `${first}, ${t.kcal} kcal a day holds you exactly where you are.`;
-}
 
 function strategyFor(intake: Intake, m: BodyMetrics, t: Macros) {
   const gap = m.tdee - t.kcal;

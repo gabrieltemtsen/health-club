@@ -202,7 +202,7 @@ without deleting them.
 To check the plan engine and render a sample PDF without touching the browser:
 
 ```bash
-npm run test:engine     # 279 assertions, writes sample-plan.pdf
+npm run test:engine     # 303 assertions, writes sample-plan.pdf
 npm run typecheck
 npm run build
 ```
@@ -500,7 +500,7 @@ Obvious next moves, roughly in order of expected return:
 
 ## Verification status
 
-- `npm run test:engine` — **279 assertions passing.** BMR against hand-worked
+- `npm run test:engine` — **303 assertions passing.** BMR against hand-worked
   values, deficit/surplus bounds, calorie floors, macro coherence, meal targets,
   protein delivery, diet and allergy filtering, fasting contraindications,
   workout adaptation, input validation, PDF output across four intake shapes,

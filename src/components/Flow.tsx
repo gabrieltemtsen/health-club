@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Preview } from "@/lib/engine";
+import Results from "./Results";
 import {
   Field,
   GhostButton,
@@ -239,7 +240,7 @@ function StepGoal({
     <>
       <StepHead
         title="What are you trying to do?"
-        sub="Everything else in your plan follows from this one answer."
+        sub="Everything else follows from this."
       />
       <div className="space-y-3">
         <OptionCard
@@ -247,21 +248,21 @@ function StepGoal({
           onClick={() => onPick("lose")}
           icon="↓"
           title="Lose weight"
-          subtitle="Drop fat while keeping the muscle you already have"
+          subtitle="Lose fat, keep your muscle"
         />
         <OptionCard
           selected={value === "gain"}
           onClick={() => onPick("gain")}
           icon="↑"
           title="Gain weight"
-          subtitle="Add size and strength without just getting fat"
+          subtitle="Add size and strength"
         />
         <OptionCard
           selected={value === "maintain"}
           onClick={() => onPick("maintain")}
           icon="↔"
           title="Stay the same weight, look better"
-          subtitle="Trade fat for muscle at the weight you're at"
+          subtitle="Same weight, better shape"
         />
       </div>
     </>
@@ -273,7 +274,7 @@ function StepBody({ a, set }: { a: Answers; set: (k: string, v: Answers[string])
     <>
       <StepHead
         title="Tell us about your body"
-        sub="These four numbers decide your calorie target. Be honest — a flattering weight just gives you the wrong plan."
+        sub="These decide your calorie target. Be honest — a flattering weight gives you the wrong plan."
       />
       <div className="space-y-5">
         <div>
@@ -283,8 +284,7 @@ function StepBody({ a, set }: { a: Answers; set: (k: string, v: Answers[string])
             <OptionCard compact selected={a.sex === "male"} onClick={() => set("sex", "male")} title="Male" />
           </div>
           <p className="mt-2 text-sm text-[var(--color-muted)]">
-            Male and female bodies burn energy at measurably different rates, so this
-            changes the formula. It&apos;s the only reason we ask.
+            Changes the calorie formula. That&apos;s the only reason we ask.
           </p>
         </div>
 
@@ -349,8 +349,8 @@ function StepTarget({
         title={maintaining ? "How hard do you want to push?" : "Where are you heading?"}
         sub={
           maintaining
-            ? "You're staying at your current weight, so this just sets how aggressive the training side is."
-            : "Leave the target blank if you're not sure — we'll pick a healthy one for your height."
+            ? "Sets how hard the training side pushes."
+            : "Not sure? Leave it blank and we'll pick a healthy one."
         }
       />
 
@@ -359,7 +359,7 @@ function StepTarget({
           <Field
             label="Target weight (optional)"
             suffix="kg"
-            hint="A number you'd be genuinely happy at, not a number from a magazine."
+            hint="A weight you'd be happy at."
           >
             <input
               className={inputClass}
@@ -383,8 +383,8 @@ function StepTarget({
               title="Gently"
               subtitle={
                 goal === "gain"
-                  ? "Slow and lean. Barely any fat gain, but it takes patience."
-                  : "Barely notice you're dieting. Slowest, and by far the easiest to stick to."
+                  ? "Slow and lean. Almost no fat gain."
+                  : "You'll barely notice. Easiest to stick to."
               }
             />
             <OptionCard
@@ -393,15 +393,15 @@ function StepTarget({
               title="Steadily — recommended"
               subtitle={
                 goal === "gain"
-                  ? "About 0.25 kg a week. The rate muscle actually gets built at."
-                  : "About 0.5 kg a week. The rate most people can hold for months."
+                  ? "About 0.25 kg a week — the rate muscle actually builds."
+                  : "About 0.5 kg a week. Most people can hold this."
               }
             />
             <OptionCard
               selected={a.pace === "fast"}
               onClick={() => setNext("pace", "fast")}
               title="As fast as is safe"
-              subtitle="Noticeably harder. We still won't take you past what's healthy — there's a floor built into the maths."
+              subtitle="Harder. We still won't push past what's safe."
             />
           </div>
         </div>
@@ -421,38 +421,38 @@ function StepActivity({
     <>
       <StepHead
         title="How much do you move in a normal week?"
-        sub="Not counting the training you're about to start. Just your life as it is now — and most people overestimate this."
+        sub="Your life as it is now, not the training you're about to start. Most people overestimate."
       />
       <div className="space-y-3">
         <OptionCard
           selected={value === "sedentary"}
           onClick={() => onPick("sedentary")}
           title="Mostly sitting"
-          subtitle="Desk job or working from home, car everywhere, little walking"
+          subtitle="Desk job, car everywhere"
         />
         <OptionCard
           selected={value === "light"}
           onClick={() => onPick("light")}
           title="Lightly active"
-          subtitle="Some walking most days, or exercise 1–3 times a week"
+          subtitle="Some walking, or exercise 1–3x a week"
         />
         <OptionCard
           selected={value === "moderate"}
           onClick={() => onPick("moderate")}
           title="Moderately active"
-          subtitle="On your feet a fair bit, or exercise 3–5 times a week"
+          subtitle="On your feet, or exercise 3–5x a week"
         />
         <OptionCard
           selected={value === "very"}
           onClick={() => onPick("very")}
           title="Very active"
-          subtitle="Hard exercise 6–7 days a week"
+          subtitle="Hard exercise 6–7x a week"
         />
         <OptionCard
           selected={value === "athlete"}
           onClick={() => onPick("athlete")}
           title="Physically demanding job"
-          subtitle="Manual labour, or training twice a day"
+          subtitle="Manual labour, or training twice daily"
         />
       </div>
     </>
@@ -472,26 +472,26 @@ function StepTraining({
     <>
       <StepHead
         title="Where will you train?"
-        sub="Your workout plan is written for the equipment you actually have."
+        sub="We write your plan for the equipment you have."
       />
       <div className="space-y-3">
         <OptionCard
           selected={a.trainingPlace === "none"}
           onClick={() => set("trainingPlace", "none")}
           title="At home, no equipment"
-          subtitle="Bodyweight only. Perfectly capable of getting you results."
+          subtitle="Bodyweight only — works fine"
         />
         <OptionCard
           selected={a.trainingPlace === "home"}
           onClick={() => set("trainingPlace", "home")}
           title="At home, some equipment"
-          subtitle="Dumbbells, resistance bands, a bench — anything like that"
+          subtitle="Dumbbells, bands, a bench"
         />
         <OptionCard
           selected={a.trainingPlace === "gym"}
           onClick={() => set("trainingPlace", "gym")}
           title="A gym"
-          subtitle="Full range of machines and free weights"
+          subtitle="Machines and free weights"
         />
       </div>
 
@@ -516,8 +516,8 @@ function StepTraining({
           ))}
         </div>
         <p className="mt-2 text-sm text-[var(--color-muted)]">
-          Pick the number you&apos;ll still hit in week six, not the number you want
-          to be true. Three consistent days beats five you abandon.
+          Pick what you&apos;ll still do in week six. Three consistent days beats five
+          you quit.
         </p>
       </div>
 
@@ -550,7 +550,7 @@ function StepFood({ a, set }: { a: Answers; set: (k: string, v: Answers[string])
     <>
       <StepHead
         title="How do you eat?"
-        sub="Your meals are built from food you can buy at any Nigerian market."
+        sub="Your meals come from any Nigerian market."
       />
 
       <div className="space-y-6">
@@ -639,7 +639,7 @@ function StepHealth({ a, set }: { a: Answers; set: (k: string, v: Answers[string
     <>
       <StepHead
         title="Two last things"
-        sub="This is where we decide whether fasting belongs in your plan at all."
+        sub="This decides whether fasting belongs in your plan."
       />
 
       <div className="space-y-6">
@@ -652,13 +652,13 @@ function StepHealth({ a, set }: { a: Answers; set: (k: string, v: Answers[string
               selected={a.wantsFasting === true}
               onClick={() => set("wantsFasting", true)}
               title="Yes, include fasting"
-              subtitle="A structured eating window, built up gradually"
+              subtitle="An eating window, built up gradually"
             />
             <OptionCard
               selected={a.wantsFasting === false}
               onClick={() => set("wantsFasting", false)}
               title="No, regular meals"
-              subtitle="Normal meal timing across the day"
+              subtitle="Normal meals across the day"
             />
           </div>
         </div>
@@ -687,9 +687,8 @@ function StepHealth({ a, set }: { a: Answers; set: (k: string, v: Answers[string
             ))}
           </div>
           <p className="mt-3 rounded-xl bg-[var(--color-wash)] px-4 py-3 text-sm leading-relaxed text-[var(--color-ink-soft)]">
-            We ask because some of these make fasting or an aggressive deficit a bad
-            idea. If you tick one, your plan is adjusted accordingly — and in a few
-            cases we&apos;ll tell you to see a doctor instead of selling you a plan.
+            Some of these make fasting a bad idea. Tick one and your plan adjusts —
+            sometimes we&apos;ll send you to a doctor instead of selling you anything.
           </p>
         </div>
       </div>
@@ -702,7 +701,7 @@ function StepContact({ a, set }: { a: Answers; set: (k: string, v: Answers[strin
     <>
       <StepHead
         title="Where should we send it?"
-        sub="Your results are free. We'll show them on the next screen."
+        sub="Your results are free — next screen."
       />
       <div className="space-y-4">
         <Field label="Your name">
@@ -715,7 +714,7 @@ function StepContact({ a, set }: { a: Answers; set: (k: string, v: Answers[strin
             onChange={(e) => set("name", e.target.value)}
           />
         </Field>
-        <Field label="Email address" hint="Your plan PDF gets sent here. Check it's right.">
+        <Field label="Email address" hint="Your plan gets sent here. Check it's right.">
           <input
             className={inputClass}
             type="email"
@@ -726,7 +725,7 @@ function StepContact({ a, set }: { a: Answers; set: (k: string, v: Answers[strin
             onChange={(e) => set("email", e.target.value)}
           />
         </Field>
-        <Field label="Phone number (optional)" hint="Only used if there's a problem with your order.">
+        <Field label="Phone number (optional)" hint="Only if there's a problem with your order.">
           <input
             className={inputClass}
             type="tel"
@@ -739,8 +738,7 @@ function StepContact({ a, set }: { a: Answers; set: (k: string, v: Answers[strin
         </Field>
       </div>
       <p className="mt-4 text-sm text-[var(--color-muted)]">
-        We don&apos;t sell your data and we won&apos;t spam you. You&apos;ll get your
-        plan, and that&apos;s it.
+        We don&apos;t sell your data or spam you. You get your plan, that&apos;s it.
       </p>
     </>
   );
@@ -771,8 +769,6 @@ function PreviewPanel({
   const [error, setError] = useState("");
   const [freeDone, setFreeDone] = useState<{ orderId: string; emailSent: boolean } | null>(null);
 
-  const m = preview.metrics;
-  const t = preview.targets;
 
   const displayPrice = useMemo(() => {
     if (promo?.valid) {
@@ -889,79 +885,16 @@ function PreviewPanel({
 
   return (
     <div className="space-y-5">
-      {/* Free results */}
-      <div className="animate-fade-up overflow-hidden rounded-2xl border border-[var(--color-rule)] bg-white shadow-sm">
-        <div className="bg-[var(--color-green-dark)] px-6 py-5 sm:px-8">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[var(--color-green-light)]">
-            Your free results
-          </p>
-          <h2 className="mt-2 text-xl font-bold leading-snug text-white sm:text-2xl">
-            {preview.headline}
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-2 gap-px bg-[var(--color-rule)] sm:grid-cols-4">
-          {[
-            ["Daily calories", `${t.kcal}`, "kcal"],
-            ["Protein", `${t.proteinG}`, "g"],
-            ["Your BMI", `${m.bmi}`, m.bmiCategory],
-            [
-              "Burns per day",
-              `${m.tdee}`,
-              "kcal at rest + activity",
-            ],
-          ].map(([label, value, unit]) => (
-            <div key={label} className="bg-white px-4 py-5 text-center">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-                {label}
-              </p>
-              <p className="mt-1.5 text-2xl font-bold text-[var(--color-green)]">{value}</p>
-              <p className="mt-0.5 text-[11px] leading-tight text-[var(--color-muted)]">{unit}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="px-6 py-6 sm:px-8">
-          <p className="leading-relaxed text-[var(--color-ink-soft)]">{preview.strategy}</p>
-
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl bg-[var(--color-wash)] px-4 py-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-                Your training split
-              </p>
-              <p className="mt-1 font-semibold text-[var(--color-green-dark)]">
-                {preview.workoutSplit}
-              </p>
-            </div>
-            <div className="rounded-xl bg-[var(--color-wash)] px-4 py-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-                Your fasting protocol
-              </p>
-              <p className="mt-1 font-semibold text-[var(--color-green-dark)]">
-                {preview.fastingProtocol}
-              </p>
-            </div>
-          </div>
-
-          {m.estimatedWeeks && m.targetDate ? (
-            <p className="mt-5 rounded-xl border-l-4 border-[var(--color-amber)] bg-amber-50/60 px-4 py-3 text-sm leading-relaxed text-[var(--color-ink-soft)]">
-              At this pace you&apos;d hit your target around{" "}
-              <strong>{m.targetDate}</strong> — roughly {m.estimatedWeeks} weeks,
-              assuming you follow the plan about 80% of the time.
-            </p>
-          ) : null}
-        </div>
-      </div>
+      <Results preview={preview} />
 
       {/* Paywall */}
       <div className="animate-fade-up overflow-hidden rounded-2xl border-2 border-[var(--color-green)] bg-white shadow-sm">
         <div className="border-b border-[var(--color-rule)] px-6 py-5 sm:px-8">
           <h3 className="text-lg font-bold sm:text-xl">
-            Now the part that actually changes anything
+            Now: what to actually eat
           </h3>
           <p className="mt-1.5 text-[15px] text-[var(--color-muted)]">
-            Knowing your number is easy. Knowing what to put on the plate tonight is
-            the hard part — that&apos;s what the full plan is.
+            {preview.summary}
           </p>
         </div>
 
