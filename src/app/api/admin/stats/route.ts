@@ -5,6 +5,7 @@ import {
   readStats,
   storageBackend,
 } from "@/lib/store";
+import { decideReminder, explainSkip } from "@/lib/reminders";
 import { urlDiagnostics } from "@/lib/urls";
 
 export const runtime = "nodejs";
@@ -118,6 +119,70 @@ export async function GET(req: Request) {
           chatMessages: s.chat.length,
           periodEnd: s.periodEnd,
         })),
+    },
+    // Abandoned-checkout recovery. `pendingNudge` is the live pipeline: people
+    // who finished the quiz, haven't paid, and haven't had all three nudges.
+    recovery: {
+      abandoned: orders.filter(
+        (o) => o.status === "preview" || o.status === "pending"
+      ).length,
+      remindersSent: orders.reduce((s, o) => s + (o.remindersSent ?? 0), 0),
+      peopleReminded: orders.filter((o) => (o.remindersSent ?? 0) > 0).length,
+      recovered: orders.filter((o) => o.recoveredFromReminder).length,
+      recoveredRevenueNaira:
+        orders
+          .filter((o) => o.recoveredFromReminder)
+          .reduce((s, o) => s + (o.amountKobo || 0), 0) / 100,
+      unsubscribed: orders.filter((o) => o.remindersUnsubscribed).length,
+      pendingNudge: orders.filter(
+        (o) =>
+          (o.status === "preview" || o.status === "pending") &&
+          !o.remindersUnsubscribed &&
+          (o.remindersSent ?? 0) < 3
+      ).length,
+      // The live list, so the dashboard *is* the dry run — you can always see
+      // exactly who would be emailed and why before pressing anything.
+      list: (() => {
+        const paidEmails = new Set(paid.map((o) => o.email.toLowerCase().trim()));
+        const seen = new Set<string>();
+        return orders
+          .filter((o) => o.status === "preview" || o.status === "pending")
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .filter((o) => {
+            // One row per person — their newest attempt.
+            const key = o.email.toLowerCase().trim();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          })
+          .slice(0, 100)
+          .map((o) => {
+            const auto = decideReminder(o, paidEmails);
+            const manual = decideReminder(o, paidEmails, Date.now(), {
+              ignoreTiming: true,
+            });
+            const hours = Math.floor(
+              (Date.now() - new Date(o.createdAt).getTime()) / 3_600_000
+            );
+            return {
+              id: o.id,
+              name: o.name,
+              email: o.email,
+              phone: o.phone,
+              goal: o.intake.goal,
+              hoursAgo: hours,
+              remindersSent: o.remindersSent ?? 0,
+              unsubscribed: Boolean(o.remindersUnsubscribed),
+              /** Would the automatic schedule send right now? */
+              dueNow: auto.send,
+              /** Can you send by hand? (safety rules only) */
+              canSend: manual.send,
+              nextStage: manual.send ? manual.stage.stage : null,
+              blockedBy: manual.send ? null : explainSkip(manual.reason),
+              waitingFor: auto.send ? null : explainSkip(auto.reason),
+            };
+          });
+      })(),
     },
     series,
     breakdowns: {

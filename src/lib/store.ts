@@ -35,6 +35,15 @@ export interface Order {
   /** Where the visitor came from, for attribution. */
   source?: string;
   emailError?: string;
+
+  // ── Abandoned-checkout reminders ──
+  /** How many nudges this order has had. Hard-capped; see lib/reminders.ts. */
+  remindersSent?: number;
+  lastReminderAt?: string;
+  /** Set by the one-click unsubscribe link. Never emailed again. */
+  remindersUnsubscribed?: boolean;
+  /** Set when a reminder is followed by payment, so recovery is measurable. */
+  recoveredFromReminder?: boolean;
 }
 
 const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL;

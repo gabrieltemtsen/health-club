@@ -877,6 +877,191 @@ console.log("\nPromo codes");
   process.env.NEXT_PUBLIC_PRICE_KOBO = "150000";
 }
 
+console.log("\nAbandoned-checkout reminders");
+{
+  const { decideReminder, selectForReminder, REMINDER_STAGES, MAX_REMINDERS } =
+    await import("../src/lib/reminders");
+  const { createUnsubToken, verifyUnsubToken, verifySessionToken } = await import(
+    "../src/lib/tokens"
+  );
+
+  const NOW = Date.parse("2026-08-20T12:00:00Z");
+  const hoursAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
+
+  type AnyOrder = Parameters<typeof decideReminder>[0];
+  const mk = (over: Partial<AnyOrder> = {}): AnyOrder =>
+    ({
+      id: "o1",
+      reference: "r1",
+      createdAt: hoursAgo(5),
+      status: "preview",
+      email: "abandoner@example.com",
+      name: "Ada Obi",
+      amountKobo: 150000,
+      intake: base,
+      ...over,
+    }) as AnyOrder;
+
+  const noPaid = new Set<string>();
+
+  // ── The three rules that must never break ──────────────────────────────
+  check(
+    "never emails someone who already paid",
+    decideReminder(mk(), new Set(["abandoner@example.com"]), NOW).send === false
+  );
+  check(
+    "the already-paid check is case-insensitive",
+    decideReminder(mk({ email: "Abandoner@Example.com" }), new Set(["abandoner@example.com"]), NOW)
+      .send === false
+  );
+  check(
+    "never emails someone who unsubscribed",
+    decideReminder(mk({ remindersUnsubscribed: true }), noPaid, NOW).send === false
+  );
+  check(
+    "never exceeds the reminder cap",
+    decideReminder(mk({ remindersSent: MAX_REMINDERS, createdAt: hoursAgo(500) }), noPaid, NOW)
+      .send === false
+  );
+  check("cap is three", MAX_REMINDERS === 3);
+
+  // ── Never chase a completed order ──────────────────────────────────────
+  for (const status of ["paid", "delivered", "failed"] as const) {
+    check(
+      `never chases a ${status} order`,
+      decideReminder(mk({ status }), noPaid, NOW).send === false
+    );
+  }
+  check(
+    "does chase a pending (started but unpaid) order",
+    decideReminder(mk({ status: "pending" }), noPaid, NOW).send === true
+  );
+
+  // ── Cadence ────────────────────────────────────────────────────────────
+  check("nothing in the first hour", decideReminder(mk({ createdAt: hoursAgo(1) }), noPaid, NOW).send === false);
+  const first = decideReminder(mk({ createdAt: hoursAgo(4) }), noPaid, NOW);
+  check("stage 1 fires after ~3 hours", first.send === true && first.stage.stage === 1);
+
+  const second = decideReminder(
+    mk({ createdAt: hoursAgo(30), remindersSent: 1, lastReminderAt: hoursAgo(27) }),
+    noPaid, NOW
+  );
+  check("stage 2 fires next day", second.send === true && second.stage.stage === 2);
+
+  const third = decideReminder(
+    mk({ createdAt: hoursAgo(80), remindersSent: 2, lastReminderAt: hoursAgo(50) }),
+    noPaid, NOW
+  );
+  check("stage 3 fires after ~3 days", third.send === true && third.stage.stage === 3);
+
+  // A recent send must block the next, even if the stage threshold has passed —
+  // otherwise a backfilled or clock-skewed order fires the whole sequence at once.
+  check(
+    "won't send two reminders close together",
+    decideReminder(
+      mk({ createdAt: hoursAgo(80), remindersSent: 1, lastReminderAt: hoursAgo(2) }),
+      noPaid, NOW
+    ).send === false
+  );
+
+  check(
+    "stops chasing very old orders",
+    decideReminder(mk({ createdAt: hoursAgo(24 * 30) }), noPaid, NOW).send === false
+  );
+  check("stages are in ascending order",
+    REMINDER_STAGES.every((s, i) => i === 0 || s.afterHours > REMINDER_STAGES[i - 1].afterHours));
+
+  // ── Batch selection ────────────────────────────────────────────────────
+  const batch = [
+    mk({ id: "a", email: "one@x.com", createdAt: hoursAgo(5) }),
+    mk({ id: "b", email: "two@x.com", createdAt: hoursAgo(5) }),
+    mk({ id: "c", email: "paid@x.com", createdAt: hoursAgo(5) }),
+    mk({ id: "d", email: "paid@x.com", status: "delivered", createdAt: hoursAgo(6) }),
+  ];
+  const selected = selectForReminder(batch, NOW);
+  check("selects only the unpaid", selected.length === 2, String(selected.length));
+  check(
+    "excludes an email that paid on another order",
+    !selected.some((s) => s.order.email === "paid@x.com")
+  );
+
+  // Someone who ran the quiz three times gets one email, not three.
+  const repeats = [
+    mk({ id: "r1", email: "repeat@x.com", createdAt: hoursAgo(20) }),
+    mk({ id: "r2", email: "repeat@x.com", createdAt: hoursAgo(10) }),
+    mk({ id: "r3", email: "repeat@x.com", createdAt: hoursAgo(5) }),
+  ];
+  const deduped = selectForReminder(repeats, NOW);
+  check("deduplicates by email address", deduped.length === 1);
+  check("keeps the most recent attempt", deduped[0]?.order.id === "r3");
+
+  check("empty input is safe", selectForReminder([], NOW).length === 0);
+
+  // ── Manual send from the admin panel ───────────────────────────────────
+  // Timing is a judgement call and can be overridden. The safety rules are not.
+  const force = { ignoreTiming: true };
+  check(
+    "manual send ignores the wait",
+    decideReminder(mk({ createdAt: hoursAgo(0.2) }), noPaid, NOW, force).send === true
+  );
+  check(
+    "manual send ignores the gap between nudges",
+    decideReminder(
+      mk({ remindersSent: 1, lastReminderAt: hoursAgo(0.5) }),
+      noPaid, NOW, force
+    ).send === true
+  );
+  check(
+    "manual send still works on a cold order",
+    decideReminder(mk({ createdAt: hoursAgo(24 * 60) }), noPaid, NOW, force).send === true
+  );
+
+  // The three that must hold even when a human presses the button.
+  check(
+    "manual send still refuses a paying customer",
+    decideReminder(mk(), new Set(["abandoner@example.com"]), NOW, force).send === false
+  );
+  check(
+    "manual send still refuses an unsubscriber",
+    decideReminder(mk({ remindersUnsubscribed: true }), noPaid, NOW, force).send === false
+  );
+  check(
+    "manual send still respects the cap of three",
+    decideReminder(mk({ remindersSent: 3 }), noPaid, NOW, force).send === false
+  );
+  check(
+    "manual send still refuses a paid order",
+    decideReminder(mk({ status: "delivered" }), noPaid, NOW, force).send === false
+  );
+
+  // Every skip reason must produce something a human can read.
+  const { explainSkip } = await import("../src/lib/reminders");
+  const reasons = [
+    "already-paid", "unsubscribed", "max-reminders", "too-soon",
+    "too-recent", "no-email", "not-abandoned", "too-old",
+  ] as const;
+  check(
+    "every skip reason has a readable label",
+    reasons.every((r) => explainSkip(r).length > 3)
+  );
+
+  // ── Unsubscribe tokens ─────────────────────────────────────────────────
+  const token = createUnsubToken("Someone@Example.COM ");
+  check("unsub token round-trips and normalises", verifyUnsubToken(token) === "someone@example.com");
+  check("unsub token rejects tampering", verifyUnsubToken(token.slice(0, -3) + "zzz") === null);
+  check("an unsub token is not a session token", verifySessionToken(token) === null);
+  // Must outlive any realistic email in someone's archive.
+  check(
+    "unsub token does not expire soon",
+    (() => {
+      const payload = JSON.parse(
+        Buffer.from(token.split(".")[0].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString()
+      );
+      return payload.x - Date.now() > 365 * 24 * 3600 * 1000;
+    })()
+  );
+}
+
 console.log("\nStructured data (JSON-LD)");
 {
   process.env.NEXT_PUBLIC_APP_URL ||= "https://healthclub6.xyz";

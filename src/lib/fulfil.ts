@@ -113,14 +113,20 @@ export async function fulfilOrder(
 
   // Mark paid first. If the email provider is down we still have a paid order
   // on record with a plan attached, and the customer can open it via the link.
+  // Attribute the sale to the reminder sequence if one was sent, so the
+  // recovery rate is measurable rather than assumed.
+  const recovered = (order.remindersSent ?? 0) > 0;
+
   await updateOrder(orderId, {
     status: "paid",
     paidAt,
     plan,
     channel: meta.channel ?? order.channel,
     amountKobo: meta.amountKobo ?? order.amountKobo,
+    recoveredFromReminder: recovered || undefined,
   });
   await trackEvent("order_paid");
+  if (recovered) await trackEvent("order_recovered_by_reminder");
 
   // Give every plan buyer a sign-in identity, with status "none" so they get no
   // coach access. Without this, anyone who bought a plan but never subscribed

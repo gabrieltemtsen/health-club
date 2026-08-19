@@ -17,6 +17,30 @@ interface Stats {
   backend: string;
   urls: { configured: string | null; resolved: string; usingFallback: boolean };
   email: { hasApiKey: boolean; from: string | null; replyTo: string | null };
+  recovery: {
+    abandoned: number;
+    remindersSent: number;
+    peopleReminded: number;
+    recovered: number;
+    recoveredRevenueNaira: number;
+    unsubscribed: number;
+    pendingNudge: number;
+    list: {
+      id: string;
+      name: string;
+      email: string;
+      phone?: string;
+      goal: string;
+      hoursAgo: number;
+      remindersSent: number;
+      unsubscribed: boolean;
+      dueNow: boolean;
+      canSend: boolean;
+      nextStage: number | null;
+      blockedBy: string | null;
+      waitingFor: string | null;
+    }[];
+  };
   subscribers: {
     total: number;
     active: number;
@@ -80,6 +104,8 @@ export default function AdminClient() {
   } | null>(null);
   const [backfilling, setBackfilling] = useState(false);
   const [backfillResult, setBackfillResult] = useState<string | null>(null);
+  const [nudging, setNudging] = useState<string | null>(null);
+  const [nudgeNote, setNudgeNote] = useState<string | null>(null);
 
   const load = useCallback(async (pw: string) => {
     setLoading(true);
@@ -129,6 +155,30 @@ export default function AdminClient() {
       setBackfillResult("Couldn't reach the server.");
     } finally {
       setBackfilling(false);
+    }
+  }
+
+  async function sendReminder(id: string, name: string) {
+    if (!confirm(`Send a reminder email to ${name}?`)) return;
+    setNudging(id);
+    setNudgeNote(null);
+    try {
+      const res = await fetch("/api/admin/send-reminder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-password": password },
+        body: JSON.stringify({ orderId: id }),
+      });
+      const json = await res.json();
+      setNudgeNote(
+        json.ok
+          ? `Sent reminder ${json.stage} of 3 to ${json.sentTo}.`
+          : `Not sent: ${json.error}`
+      );
+      await load(password);
+    } catch {
+      setNudgeNote("Couldn't reach the server.");
+    } finally {
+      setNudging(null);
     }
   }
 
@@ -287,6 +337,123 @@ export default function AdminClient() {
             </p>
           </div>
         )}
+
+        {/* Abandoned-checkout recovery */}
+        <Panel title="Abandoned checkouts">
+          <div className="grid gap-3 text-sm sm:grid-cols-4">
+            {[
+              ["Abandoned", stats.recovery?.abandoned ?? 0],
+              ["Nudges sent", stats.recovery?.remindersSent ?? 0],
+              ["Recovered", stats.recovery?.recovered ?? 0],
+              ["Recovered \u20a6", Math.round(stats.recovery?.recoveredRevenueNaira ?? 0).toLocaleString()],
+            ].map(([label, n]) => (
+              <div key={String(label)} className="rounded-xl bg-[var(--color-wash)] px-3 py-3 text-center">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+                  {label}
+                </p>
+                <p className="mt-1 text-lg font-bold text-[var(--color-green-dark)]">{n}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-[var(--color-muted)]">
+            {stats.recovery?.peopleReminded ?? 0} people emailed ·{" "}
+            {stats.recovery?.unsubscribed ?? 0} unsubscribed
+            {(stats.recovery?.peopleReminded ?? 0) > 0 && (
+              <>
+                {" "}· recovery rate{" "}
+                <strong>
+                  {(
+                    ((stats.recovery?.recovered ?? 0) /
+                      (stats.recovery?.peopleReminded || 1)) *
+                    100
+                  ).toFixed(0)}
+                  %
+                </strong>
+              </>
+            )}
+          </p>
+
+          {nudgeNote && (
+            <p className="mt-3 rounded-xl bg-[var(--color-wash)] px-4 py-3 text-sm">
+              {nudgeNote}
+            </p>
+          )}
+
+          {(stats.recovery?.list?.length ?? 0) === 0 ? (
+            <p className="mt-4 text-sm text-[var(--color-muted)]">
+              No abandoned checkouts right now.
+            </p>
+          ) : (
+            <div className="-mx-5 mt-4 overflow-x-auto px-5">
+              <table className="w-full min-w-[680px] text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--color-rule)] text-left text-xs uppercase tracking-wide text-[var(--color-muted)]">
+                    <th className="pb-2 pr-3 font-semibold">Who</th>
+                    <th className="pb-2 pr-3 font-semibold">Goal</th>
+                    <th className="pb-2 pr-3 font-semibold">Waiting</th>
+                    <th className="pb-2 pr-3 font-semibold">Nudges</th>
+                    <th className="pb-2 font-semibold" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-rule)]">
+                  {stats.recovery.list.map((r) => (
+                    <tr key={r.id}>
+                      <td className="py-2.5 pr-3">
+                        <span className="font-medium">{r.name}</span>
+                        <span className="block text-[11px] text-[var(--color-muted)]">
+                          {r.email}
+                        </span>
+                        {r.phone && (
+                          <a
+                            href={`https://wa.me/${waNumber(r.phone)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block text-[11px] text-[var(--color-green)] underline underline-offset-2"
+                          >
+                            {r.phone}
+                          </a>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-3 capitalize">{r.goal}</td>
+                      <td className="py-2.5 pr-3 whitespace-nowrap text-[var(--color-muted)]">
+                        {r.hoursAgo < 48
+                          ? `${r.hoursAgo}h`
+                          : `${Math.floor(r.hoursAgo / 24)}d`}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span className="text-[var(--color-muted)]">
+                          {r.remindersSent}/3
+                        </span>
+                        {r.dueNow && (
+                          <span className="ml-2 rounded bg-[var(--color-wash)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-green)]">
+                            due
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 whitespace-nowrap text-right">
+                        {r.canSend ? (
+                          <button
+                            onClick={() => sendReminder(r.id, r.name)}
+                            disabled={nudging === r.id}
+                            className="rounded-lg border-2 border-[var(--color-rule)] px-3 py-1.5 text-xs font-semibold transition-colors hover:border-[var(--color-green)] disabled:opacity-50"
+                          >
+                            {nudging === r.id
+                              ? "Sending…"
+                              : `Send nudge ${r.nextStage}`}
+                          </button>
+                        ) : (
+                          <span className="text-xs text-[var(--color-muted)]">
+                            {r.blockedBy}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
 
         {/* Sign-in & coaching */}
         <Panel title="Sign-in & coaching">
@@ -550,7 +717,19 @@ export default function AdminClient() {
                       })}
                     </td>
                     <td className="py-2.5 pr-3 font-medium">{o.name}</td>
-                    <td className="py-2.5 pr-3 text-[var(--color-muted)]">{o.email}</td>
+                    <td className="py-2.5 pr-3 text-[var(--color-muted)]">
+                      {o.email}
+                      {o.phone && (
+                        <a
+                          href={`https://wa.me/${waNumber(o.phone)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-0.5 block text-[11px] text-[var(--color-green)] underline underline-offset-2"
+                        >
+                          {o.phone}
+                        </a>
+                      )}
+                    </td>
                     <td className="py-2.5 pr-3 capitalize">{o.goal}</td>
                     <td className="py-2.5 pr-3">
                       <StatusPill status={o.status} error={o.emailError} />
@@ -603,6 +782,18 @@ export default function AdminClient() {
       </div>
     </main>
   );
+}
+
+/**
+ * Normalises a Nigerian number for a wa.me link: 0803… → 234803…, and strips
+ * spaces and punctuation. Returns the digits unchanged if it's already
+ * international.
+ */
+function waNumber(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("234")) return digits;
+  if (digits.startsWith("0")) return `234${digits.slice(1)}`;
+  return digits;
 }
 
 function Metric({

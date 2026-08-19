@@ -202,7 +202,7 @@ without deleting them.
 To check the plan engine and render a sample PDF without touching the browser:
 
 ```bash
-npm run test:engine     # 303 assertions, writes sample-plan.pdf
+npm run test:engine     # 336 assertions, writes sample-plan.pdf
 npm run typecheck
 npm run build
 ```
@@ -319,6 +319,65 @@ weight their maintenance falls, so a target set in January stops producing a
 deficit by March. Each check-in recalculates against today's bodyweight; changes
 under 50 kcal are treated as noise from a single weigh-in rather than a real
 shift.
+
+### Abandoned-checkout reminders
+
+Everyone who finishes the quiz has their numbers calculated and stored, even if
+they never pay — the warmest leads the business has.
+
+**Sending is manual for now.** `/admin` → *Abandoned checkouts* lists everyone
+who stopped at the price, with a **Send nudge** button per person. At low volume
+that's better than automation: you see who converts before trusting a schedule,
+and the list itself is the dry run — it always shows who would be emailed, at
+which stage, and why anyone is blocked.
+
+The automatic version is built and tested but **switched off** — the cron entry
+is removed from `vercel.json`. To turn it on later, add:
+
+```json
+{ "path": "/api/cron/reminders", "schedule": "0 * * * *" }
+```
+
+It nudges three times, then stops: **+3 hours, +26 hours, +74 hours**. Preview a
+run without sending with `?dry=1`.
+
+The email leads with their own calorie and protein targets and links to
+`/resume/[id]`, which reloads their saved results and drops them straight at the
+paywall. That page is the reason the sequence is worth sending — a reminder that
+made someone answer nine questions again would lose more customers than it
+recovers.
+
+`lib/reminders.ts` holds the eligibility logic, pure and tested, because every
+failure mode here is reputational. The manual button skips the *timing* rules —
+you've decided the moment is right — but never the three safety rules, because
+when to nudge someone is a judgement call and whether to email a paying customer
+isn't:
+
+1. **Never email anyone with a paid order under that address** — including a
+   different order, since people retry. Emailing a paying customer "you haven't
+   paid" is the worst outcome available.
+2. **Never exceed three reminders.** There's also a 20-hour floor between sends,
+   so a backfilled or clock-skewed order can't fire the whole sequence at once.
+3. **Never email anyone who unsubscribed.**
+
+It also deduplicates by email — three quiz attempts get one message, not three —
+and stops chasing anything older than 14 days.
+
+Every reminder carries a visible unsubscribe link plus `List-Unsubscribe` and
+`List-Unsubscribe-Post` headers, so Gmail and Outlook show their native
+unsubscribe button. That's deliberate: a reminder to buy is marketing, not a
+receipt, and someone hitting "report spam" instead of unsubscribing would damage
+deliverability for the plan emails paying customers depend on.
+
+**Check the cadence against real data before trusting it:**
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" \
+  "https://healthclub6.xyz/api/cron/reminders?dry=1"
+```
+
+That reports exactly who would be emailed and at which stage, without sending
+anything. `/admin` shows the recovery rate and the revenue attributed to it.
 
 ### Support
 
@@ -500,7 +559,7 @@ Obvious next moves, roughly in order of expected return:
 
 ## Verification status
 
-- `npm run test:engine` — **303 assertions passing.** BMR against hand-worked
+- `npm run test:engine` — **336 assertions passing.** BMR against hand-worked
   values, deficit/surplus bounds, calorie floors, macro coherence, meal targets,
   protein delivery, diet and allergy filtering, fasting contraindications,
   workout adaptation, input validation, PDF output across four intake shapes,

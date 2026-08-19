@@ -103,6 +103,121 @@ export async function sendWelcomeEmail(email: string, name: string) {
   if (error) throw new Error(`Resend: ${JSON.stringify(error)}`);
 }
 
+// ── Abandoned-checkout reminders ────────────────────────────────────────────
+
+export interface ReminderEmailInput {
+  email: string;
+  name: string;
+  stage: 1 | 2 | 3;
+  resumeUrl: string;
+  unsubscribeUrl: string;
+  price: string;
+  kcal: number;
+  proteinG: number;
+  /** Present when they gave a target weight and a date could be estimated. */
+  targetKg?: number;
+  weeks?: number;
+}
+
+/**
+ * The nudge for someone who finished the quiz and didn't pay.
+ *
+ * Written to be useful rather than pushy: it leads with the numbers they
+ * already saw — which are genuinely theirs and genuinely interesting — and asks
+ * once. Every stage carries a visible unsubscribe link, because a reminder to
+ * buy is marketing, not a transactional receipt, and treating it otherwise is
+ * how a sending domain gets blacklisted.
+ */
+export async function sendReminderEmail(input: ReminderEmailInput) {
+  const first = input.name.split(" ")[0] || "there";
+
+  const subjects: Record<1 | 2 | 3, string> = {
+    1: `${first}, your plan is ready when you are`,
+    2: `Still thinking it over, ${first}?`,
+    3: `Last note from us, ${first}`,
+  };
+
+  const openers: Record<1 | 2 | 3, string> = {
+    1: `You worked out your numbers earlier but didn't finish. They're saved — you don't need to answer anything again.`,
+    2: `Your numbers are still saved from the other day. One tap and your full plan is built and emailed to you.`,
+    3: `This is the last time we'll bring it up. Your numbers stay saved either way, so there's no rush and no hard feelings.`,
+  };
+
+  const html = shell(
+    input.stage === 3 ? `One last thing, ${escape(first)}` : `Still here, ${escape(first)}?`,
+    `
+    <p style="margin:0 0 20px;">${escape(openers[input.stage])}</p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EFF6F2;border-radius:10px;margin:0 0 22px;">
+      <tr>
+        <td style="padding:16px 18px;width:50%;">
+          <div style="font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:#6B7A72;">Your daily target</div>
+          <div style="font-size:22px;font-weight:700;color:#0E7A4F;margin-top:3px;">${input.kcal.toLocaleString()} kcal</div>
+        </td>
+        <td style="padding:16px 18px;width:50%;">
+          <div style="font-size:11px;letter-spacing:.7px;text-transform:uppercase;color:#6B7A72;">Protein</div>
+          <div style="font-size:22px;font-weight:700;color:#0E7A4F;margin-top:3px;">${input.proteinG} g</div>
+        </td>
+      </tr>
+      ${
+        input.targetKg && input.weeks
+          ? `<tr><td colspan="2" style="padding:0 18px 16px;font-size:14px;color:#23342C;">
+               On track for <strong>${input.targetKg} kg</strong> in about <strong>${input.weeks} weeks</strong>.
+             </td></tr>`
+          : ""
+      }
+    </table>
+
+    <p style="margin:0 0 8px;font-size:14px;color:#23342C;">For ${escape(input.price)} you get:</p>
+    <ul style="margin:0 0 22px;padding-left:20px;color:#23342C;font-size:14px;line-height:1.7;">
+      <li>A 7-day meal plan with the portions written down</li>
+      <li>A 4-week workout plan for your equipment</li>
+      <li>Your fasting schedule and a market list</li>
+    </ul>
+
+    ${button(input.resumeUrl, "Finish and get my plan")}
+
+    <p style="margin:20px 0 0;color:#6B7A72;font-size:13px;">
+      Nothing to fill in again — the link opens your saved results.
+    </p>`
+  );
+
+  const { error } = await client().emails.send({
+    from: process.env.EMAIL_FROM || `${brand()} <onboarding@resend.dev>`,
+    to: input.email,
+    replyTo: process.env.EMAIL_REPLY_TO,
+    subject: subjects[input.stage],
+    html: html.replace(
+      "</body>",
+      `<div style="max-width:560px;margin:0 auto;padding:0 12px 24px;text-align:center;">
+         <a href="${input.unsubscribeUrl}" style="color:#8A968F;font-size:11px;">Don't send me these reminders</a>
+       </div></body>`
+    ),
+    text: [
+      openers[input.stage],
+      ``,
+      `Your target: ${input.kcal} kcal and ${input.proteinG} g protein a day.`,
+      input.targetKg && input.weeks
+        ? `On track for ${input.targetKg} kg in about ${input.weeks} weeks.`
+        : ``,
+      ``,
+      `Finish here (nothing to fill in again): ${input.resumeUrl}`,
+      ``,
+      `Stop these reminders: ${input.unsubscribeUrl}`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    headers: {
+      // Lets Gmail and Outlook show a native unsubscribe control, which is far
+      // better for deliverability than someone hitting "report spam".
+      "List-Unsubscribe": `<${input.unsubscribeUrl}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
+  });
+
+  if (error) throw new Error(`Resend: ${JSON.stringify(error)}`);
+}
+
 // ── Weekly ──────────────────────────────────────────────────────────────────
 
 export interface WeeklyEmailInput {

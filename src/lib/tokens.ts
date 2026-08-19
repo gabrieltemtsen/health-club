@@ -87,6 +87,17 @@ export const createSessionToken = (email: string) =>
   makeToken(email, "session", SESSION_TTL_MS);
 export const verifySessionToken = (token: string) => readToken(token, "session");
 
+/**
+ * Unsubscribe links must keep working indefinitely — someone finding a
+ * months-old email and clicking "stop these" has to succeed, or they hit
+ * "report spam" instead and the sending domain pays for it.
+ */
+const UNSUB_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1000;
+
+export const createUnsubToken = (email: string) =>
+  makeToken(email, "unsub", UNSUB_TTL_MS);
+export const verifyUnsubToken = (token: string) => readToken(token, "unsub");
+
 export const SESSION_COOKIE = "hc_session";
 
 export function authConfigured(): boolean {
