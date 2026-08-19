@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { fulfilOrder } from "@/lib/fulfil";
-import { initializeTransaction } from "@/lib/paystack";
+import { initializeTransaction, newReference } from "@/lib/paystack";
 import { applyPromo, basePriceKobo } from "@/lib/promo";
 import { clientIp, rateLimit } from "@/lib/ratelimit";
 import { getOrder, trackEvent, updateOrder } from "@/lib/store";
@@ -74,12 +74,18 @@ export async function POST(req: Request) {
   // paying customer to someone else's localhost.
   const appUrl = appOrigin(req);
 
+  // A FRESH reference for every attempt. Paystack rejects a reference it has
+  // already seen, so reusing the one minted at quiz time meant anyone who
+  // opened the payment page once and came back could never pay again — the
+  // second attempt collided with the first and failed forever.
+  const reference = newReference();
+
   try {
     const init = await initializeTransaction({
       email: order.email,
       amountKobo,
-      reference: order.reference,
-      callbackUrl: `${appUrl}/success?ref=${encodeURIComponent(order.reference)}`,
+      reference,
+      callbackUrl: `${appUrl}/success?ref=${encodeURIComponent(reference)}`,
       metadata: {
         orderId: order.id,
         name: order.name,
@@ -101,6 +107,10 @@ export async function POST(req: Request) {
       amountKobo,
       promoCode: promo.valid ? promo.code : undefined,
       reference: init.reference,
+      // Keep the history so an older reference still resolves to this order.
+      references: [
+        ...new Set([...(order.references ?? []), order.reference, init.reference]),
+      ].filter(Boolean),
     });
     await trackEvent("checkout_started");
 
@@ -111,9 +121,22 @@ export async function POST(req: Request) {
       amountKobo,
     });
   } catch (err) {
-    console.error("[checkout] paystack init failed", err);
+    const detail = err instanceof Error ? err.message : String(err);
+    // Log the real Paystack message. The old generic-only version made a
+    // reproducible, user-specific failure impossible to diagnose from logs.
+    console.error(
+      `[checkout] paystack init failed for ${order.email} (order ${order.id}, ref ${reference}): ${detail}`
+    );
+    await trackEvent("checkout_init_failed");
+
+    // Record it on the order so /admin can show what actually went wrong.
+    await updateOrder(order.id, { lastCheckoutError: detail.slice(0, 300) });
+
     return NextResponse.json(
-      { error: "We couldn't start the payment. Please try again in a moment." },
+      {
+        error:
+          "We couldn't start the payment. Please try again — if it keeps failing, message us on Telegram and we'll take payment another way.",
+      },
       { status: 502 }
     );
   }

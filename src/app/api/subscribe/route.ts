@@ -108,6 +108,7 @@ export async function POST(req: Request) {
       amountKobo,
       promo.valid ? promo.percentOff : 0
     );
+    // Fresh every attempt — Paystack rejects a reused reference.
     const reference = newReference();
 
     const init = await initializeSubscription({

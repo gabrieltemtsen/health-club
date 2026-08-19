@@ -219,6 +219,7 @@ export async function GET(req: Request) {
       promoCode: o.promoCode,
       goal: o.intake.goal,
       emailError: o.emailError,
+      lastCheckoutError: o.lastCheckoutError,
     })),
   });
 }

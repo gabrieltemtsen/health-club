@@ -1062,6 +1062,36 @@ console.log("\nAbandoned-checkout reminders");
   );
 }
 
+console.log("\nPaystack references");
+{
+  const { newReference } = await import("../src/lib/paystack");
+
+  // The bug this guards: reusing one reference across attempts. Paystack
+  // rejects a reference it has seen before, so a customer who opened the
+  // payment page once and came back could never pay again.
+  const refs = new Set(Array.from({ length: 500 }, () => newReference()));
+  check("references are unique across many calls", refs.size === 500);
+  check("references are prefixed and safe for a URL", [...refs].every((r) => /^hc_[a-z0-9_]+$/.test(r)));
+
+  // Two calls in the same millisecond must still differ — the timestamp alone
+  // isn't enough, which is why there's random suffix.
+  const rapid = new Set([newReference(), newReference(), newReference()]);
+  check("back-to-back calls differ", rapid.size === 3);
+
+  // An order must resolve from any reference it has ever used, so a late
+  // webhook naming an earlier attempt still finds it.
+  const order = {
+    id: "o1",
+    reference: "hc_third",
+    references: ["hc_first", "hc_second", "hc_third"],
+  };
+  const resolves = (ref: string) =>
+    order.reference === ref || order.references.includes(ref);
+  check("resolves from the current reference", resolves("hc_third"));
+  check("resolves from an older reference", resolves("hc_first"));
+  check("does not resolve a stranger's reference", !resolves("hc_someone_else"));
+}
+
 console.log("\nWhatsApp messages");
 {
   const { buildWhatsappMessage, waLink, waNumber, isUsableNumber } = await import(

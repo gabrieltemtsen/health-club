@@ -87,6 +87,7 @@ interface Stats {
     promoCode?: string;
     goal: string;
     emailError?: string;
+    lastCheckoutError?: string;
   }[];
 }
 
@@ -788,12 +789,19 @@ export default function AdminClient() {
                       )}
                     </td>
                   </tr>
-                  {o.emailError && (
+                  {(o.emailError || o.lastCheckoutError) && (
                     <tr>
                       <td colSpan={7} className="pb-2.5">
-                        <p className="rounded-lg bg-red-50 px-3 py-2 font-mono text-[11px] leading-relaxed break-words text-red-800">
-                          {o.emailError}
-                        </p>
+                        {o.emailError && (
+                          <p className="rounded-lg bg-red-50 px-3 py-2 font-mono text-[11px] leading-relaxed break-words text-red-800">
+                            email: {o.emailError}
+                          </p>
+                        )}
+                        {o.lastCheckoutError && (
+                          <p className="mt-1 rounded-lg bg-amber-50 px-3 py-2 font-mono text-[11px] leading-relaxed break-words text-amber-900">
+                            payment: {o.lastCheckoutError}
+                          </p>
+                        )}
                       </td>
                     </tr>
                   )}

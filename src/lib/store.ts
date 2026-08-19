@@ -18,7 +18,17 @@ export type OrderStatus = "preview" | "pending" | "paid" | "delivered" | "failed
 
 export interface Order {
   id: string;
+  /** The most recent Paystack reference for this order. */
   reference: string;
+  /**
+   * Every reference ever used for this order.
+   *
+   * Paystack rejects a reference it has already seen, so each payment attempt
+   * needs a fresh one — otherwise a customer who abandons the Paystack page and
+   * comes back is permanently unable to pay. We keep the history so a webhook
+   * or verify callback naming an older reference still resolves to this order.
+   */
+  references?: string[];
   createdAt: string;
   paidAt?: string;
   deliveredAt?: string;
@@ -35,6 +45,8 @@ export interface Order {
   /** Where the visitor came from, for attribution. */
   source?: string;
   emailError?: string;
+  /** The last Paystack initialise error, so /admin can show why pay failed. */
+  lastCheckoutError?: string;
 
   // ── Abandoned-checkout reminders ──
   /** How many nudges this order has had. Hard-capped; see lib/reminders.ts. */
@@ -98,7 +110,12 @@ async function writeFileDb(db: Record<string, Order>) {
 export async function saveOrder(order: Order): Promise<void> {
   if (useRedis) {
     await redis(["SET", `order:${order.id}`, JSON.stringify(order)]);
-    await redis(["SET", `ref:${order.reference}`, order.id]);
+    // Index every reference this order has used, so a late webhook naming an
+    // earlier attempt still finds it.
+    const refs = new Set([order.reference, ...(order.references ?? [])]);
+    for (const ref of refs) {
+      if (ref) await redis(["SET", `ref:${ref}`, order.id]);
+    }
     await redis(["ZADD", "orders", String(Date.parse(order.createdAt)), order.id]);
     return;
   }
@@ -124,7 +141,11 @@ export async function getOrderByReference(
     return id ? getOrder(id) : null;
   }
   const db = await readFileDb();
-  return Object.values(db).find((o) => o.reference === reference) ?? null;
+  return (
+    Object.values(db).find(
+      (o) => o.reference === reference || o.references?.includes(reference)
+    ) ?? null
+  );
 }
 
 export async function listOrders(limit = 500): Promise<Order[]> {
