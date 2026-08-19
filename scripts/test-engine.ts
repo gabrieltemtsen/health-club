@@ -1062,6 +1062,72 @@ console.log("\nAbandoned-checkout reminders");
   );
 }
 
+console.log("\nWhatsApp messages");
+{
+  const { buildWhatsappMessage, waLink, waNumber, isUsableNumber } = await import(
+    "../src/lib/whatsapp"
+  );
+
+  const ctx = {
+    firstName: "Chidera Okonkwo",
+    goal: "lose" as const,
+    kcal: 2090,
+    proteinG: 200,
+    resumeUrl: "https://healthclub6.xyz/resume/abc123",
+  };
+
+  // Number normalisation — the thing that silently breaks a wa.me link.
+  check("0803… becomes 234803…", waNumber("08031234567") === "2348031234567");
+  check("already-international is left alone", waNumber("2348031234567") === "2348031234567");
+  check("spaces and dashes are stripped", waNumber("0803 123-4567") === "2348031234567");
+  check("+234 form works", waNumber("+234 803 123 4567") === "2348031234567");
+
+  check("accepts a real Nigerian mobile", isUsableNumber("08031234567") === true);
+  check("rejects free text", isUsableNumber("yes") === false);
+  check("rejects a too-short number", isUsableNumber("0803123") === false);
+  check("rejects a missing number", isUsableNumber(undefined) === false);
+
+  const msg = buildWhatsappMessage(ctx, "nudge");
+  check("uses their first name only", msg.includes("Chidera") && !msg.includes("Okonkwo"));
+  check("says who is messaging", /Gabe/.test(msg) && /Health Club/.test(msg));
+  check("quotes their real calorie number", msg.includes("2,090"));
+  check("quotes their real protein number", msg.includes("200g"));
+  check("includes the resume link", msg.includes(ctx.resumeUrl));
+
+  // An unsolicited message to a personal number has to offer an easy exit.
+  check("offers a way to opt out", /rather not|rather I leave|tell me if/i.test(msg));
+
+  // Short enough to read on a lock screen.
+  check("stays short", msg.length < 320, `${msg.length} chars`);
+
+  const warm = buildWhatsappMessage(ctx, "encourage");
+  check("the warmer tone differs", warm !== msg);
+  check("the warmer tone still names them", warm.includes("Chidera"));
+  check("the warmer tone still opts out", /no pressure|rather I leave/i.test(warm));
+
+  const checkin = buildWhatsappMessage(ctx, "checkin");
+  check("check-in doesn't ask for money", !checkin.includes(ctx.resumeUrl));
+
+  // Wording shifts once they've already had an email.
+  const repeat = buildWhatsappMessage({ ...ctx, alreadyNudged: true }, "nudge");
+  check("acknowledges a previous nudge", /following up/i.test(repeat));
+
+  const gainer = buildWhatsappMessage({ ...ctx, goal: "gain" }, "encourage");
+  check("gain goal reads differently", /size/i.test(gainer));
+
+  // The link has to survive URL encoding.
+  const link = waLink("08031234567", ctx, "nudge");
+  check("link targets wa.me with the number", link.startsWith("https://wa.me/2348031234567?text="));
+  const decoded = decodeURIComponent(link.split("?text=")[1]);
+  check("message round-trips through the URL", decoded === msg);
+  check("newlines survive encoding", link.includes("%0A"));
+  check("no raw spaces in the URL", !link.includes(" "));
+
+  // Someone with an apostrophe or accent in their name must not break it.
+  const odd = waLink("08031234567", { ...ctx, firstName: "N'Golo" }, "nudge");
+  check("handles punctuation in names", decodeURIComponent(odd.split("?text=")[1]).includes("N'Golo"));
+}
+
 console.log("\nStructured data (JSON-LD)");
 {
   process.env.NEXT_PUBLIC_APP_URL ||= "https://healthclub6.xyz";

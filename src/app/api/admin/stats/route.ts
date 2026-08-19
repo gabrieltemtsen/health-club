@@ -5,8 +5,9 @@ import {
   readStats,
   storageBackend,
 } from "@/lib/store";
+import { computeMetrics, computeTargets } from "@/lib/engine";
 import { decideReminder, explainSkip } from "@/lib/reminders";
-import { urlDiagnostics } from "@/lib/urls";
+import { publicOrigin, urlDiagnostics } from "@/lib/urls";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,6 +67,7 @@ export async function GET(req: Request) {
   return NextResponse.json({
     backend: storageBackend,
     urls: urlDiagnostics(),
+    origin: publicOrigin(),
     // Config presence only — never the key itself.
     email: {
       hasApiKey: Boolean(process.env.RESEND_API_KEY),
@@ -164,12 +166,19 @@ export async function GET(req: Request) {
             const hours = Math.floor(
               (Date.now() - new Date(o.createdAt).getTime()) / 3_600_000
             );
+            // Their real targets, so the WhatsApp message can quote them
+            // rather than sounding like a template.
+            const metrics = computeMetrics(o.intake);
+            const targets = computeTargets(o.intake, metrics);
+
             return {
               id: o.id,
               name: o.name,
               email: o.email,
               phone: o.phone,
               goal: o.intake.goal,
+              kcal: targets.kcal,
+              proteinG: targets.proteinG,
               hoursAgo: hours,
               remindersSent: o.remindersSent ?? 0,
               unsubscribed: Boolean(o.remindersUnsubscribed),

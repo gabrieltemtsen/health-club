@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Spinner, inputClass } from "@/components/ui";
+import { isUsableNumber, waLink, waNumber } from "@/lib/whatsapp";
 
 // ────────────────────────────────────────────────────────────────────────────
 // Admin dashboard: revenue, funnel, who's buying, and a retry button for
@@ -16,6 +17,7 @@ import { Spinner, inputClass } from "@/components/ui";
 interface Stats {
   backend: string;
   urls: { configured: string | null; resolved: string; usingFallback: boolean };
+  origin: string;
   email: { hasApiKey: boolean; from: string | null; replyTo: string | null };
   recovery: {
     abandoned: number;
@@ -31,6 +33,8 @@ interface Stats {
       email: string;
       phone?: string;
       goal: string;
+      kcal: number;
+      proteinG: number;
       hoursAgo: number;
       remindersSent: number;
       unsubscribed: boolean;
@@ -403,16 +407,36 @@ export default function AdminClient() {
                         <span className="block text-[11px] text-[var(--color-muted)]">
                           {r.email}
                         </span>
-                        {r.phone && (
-                          <a
-                            href={`https://wa.me/${waNumber(r.phone)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="block text-[11px] text-[var(--color-green)] underline underline-offset-2"
-                          >
-                            {r.phone}
-                          </a>
-                        )}
+                        {r.phone &&
+                          (isUsableNumber(r.phone) ? (
+                            <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                              {(["nudge", "encourage"] as const).map((tone) => (
+                                <a
+                                  key={tone}
+                                  href={waLink(r.phone!, {
+                                    firstName: r.name,
+                                    goal: r.goal as "lose" | "maintain" | "gain",
+                                    kcal: r.kcal,
+                                    proteinG: r.proteinG,
+                                    resumeUrl: `${stats.origin}/resume/${r.id}`,
+                                    alreadyNudged: r.remindersSent > 0,
+                                  }, tone)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="rounded-md bg-[#229ED9]/10 px-2 py-0.5 text-[11px] font-semibold text-[#0B6E96] hover:bg-[#229ED9]/20"
+                                >
+                                  {tone === "nudge" ? "WhatsApp" : "Warmer"}
+                                </a>
+                              ))}
+                            </span>
+                          ) : (
+                            <span
+                              className="block text-[11px] text-[var(--color-muted)]"
+                              title="Doesn't look like a valid Nigerian mobile number"
+                            >
+                              {r.phone} (unusable)
+                            </span>
+                          ))}
                       </td>
                       <td className="py-2.5 pr-3 capitalize">{r.goal}</td>
                       <td className="py-2.5 pr-3 whitespace-nowrap text-[var(--color-muted)]">
@@ -782,18 +806,6 @@ export default function AdminClient() {
       </div>
     </main>
   );
-}
-
-/**
- * Normalises a Nigerian number for a wa.me link: 0803… → 234803…, and strips
- * spaces and punctuation. Returns the digits unchanged if it's already
- * international.
- */
-function waNumber(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.startsWith("234")) return digits;
-  if (digits.startsWith("0")) return `234${digits.slice(1)}`;
-  return digits;
 }
 
 function Metric({
